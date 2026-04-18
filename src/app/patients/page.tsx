@@ -48,17 +48,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-
-const initialPatientData = [
-  { id: 'PAT001', name: 'Alice Smith', age: 28, gender: 'Female', phone: '555-0101', lastVisit: '2023-10-20', status: 'OPD' },
-  { id: 'PAT002', name: 'Bob Wilson', age: 45, gender: 'Male', phone: '555-0102', lastVisit: '2023-10-22', status: 'IPD' },
-  { id: 'PAT003', name: 'Catherine Doe', age: 32, gender: 'Female', phone: '555-0103', lastVisit: '2023-10-15', status: 'Discharged' },
-  { id: 'PAT004', name: 'David Jones', age: 60, gender: 'Male', phone: '555-0104', lastVisit: '2023-09-30', status: 'OPD' },
-  { id: 'PAT005', name: 'Eva Brown', age: 19, gender: 'Female', phone: '555-0105', lastVisit: '2023-10-23', status: 'OPD' },
-];
+import { useFirebase, useCollection, useMemoFirebase, addDocumentNonBlocking } from '@/firebase';
+import { collection, serverTimestamp } from 'firebase/firestore';
 
 export default function PatientsPage() {
-  const [patients, setPatients] = useState(initialPatientData);
+  const { firestore } = useFirebase();
+  const patientsRef = useMemoFirebase(() => collection(firestore, 'patients'), [firestore]);
+  const { data: patients, isLoading } = useCollection(patientsRef);
+  
   const [searchTerm, setSearchTerm] = useState('');
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -70,7 +67,10 @@ export default function PatientsPage() {
     age: '',
     gender: 'female',
     phone: '',
-    status: 'OPD'
+    status: 'OPD',
+    address: '',
+    emergencyContactName: '',
+    emergencyContactPhone: ''
   });
 
   const handleInputChange = (field: string, value: string) => {
@@ -81,41 +81,44 @@ export default function PatientsPage() {
     e.preventDefault();
     setIsSubmitting(true);
     
-    // Create new patient object
-    const newPatient = {
-      id: `PAT${String(patients.length + 1).padStart(3, '0')}`,
-      name: formData.name,
-      age: parseInt(formData.age) || 0,
-      gender: formData.gender.charAt(0).toUpperCase() + formData.gender.slice(1),
-      phone: formData.phone,
-      lastVisit: new Date().toISOString().split('T')[0],
-      status: formData.status
+    const newPatientData = {
+      fullName: formData.name,
+      dateOfBirth: new Date(new Date().getFullYear() - parseInt(formData.age), 0, 1).toISOString().split('T')[0], // Approximate
+      gender: formData.gender,
+      phoneNumber: formData.phone,
+      address: formData.address || 'Not Provided',
+      emergencyContactName: formData.emergencyContactName || 'Not Provided',
+      emergencyContactPhone: formData.emergencyContactPhone || 'Not Provided',
+      admissionStatus: formData.status,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
     };
 
-    // Simulate API call
-    setTimeout(() => {
-      setPatients(prev => [newPatient, ...prev]);
-      setIsSubmitting(false);
-      setIsDialogOpen(false);
-      // Reset form
-      setFormData({
-        name: '',
-        age: '',
-        gender: 'female',
-        phone: '',
-        status: 'OPD'
+    addDocumentNonBlocking(patientsRef, newPatientData)
+      .then(() => {
+        setIsSubmitting(false);
+        setIsDialogOpen(false);
+        setFormData({
+          name: '',
+          age: '',
+          gender: 'female',
+          phone: '',
+          status: 'OPD',
+          address: '',
+          emergencyContactName: '',
+          emergencyContactPhone: ''
+        });
+        toast({
+          title: "Patient Registered",
+          description: `${newPatientData.fullName} has been successfully added to Firestore.`,
+        });
       });
-      toast({
-        title: "Patient Registered",
-        description: `${newPatient.name} has been successfully added to the system.`,
-      });
-    }, 1200);
   };
 
-  const filteredPatients = patients.filter(patient => 
-    patient.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+  const filteredPatients = (patients || []).filter(patient => 
+    patient.fullName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
     patient.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    patient.phone.includes(searchTerm)
+    patient.phoneNumber?.includes(searchTerm)
   );
 
   return (
@@ -124,7 +127,7 @@ export default function PatientsPage() {
         <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
           <div>
             <h1 className="text-3xl font-bold tracking-tight font-headline">Patients</h1>
-            <p className="text-muted-foreground">Manage and search patient records efficiently.</p>
+            <p className="text-muted-foreground">Manage and search patient records efficiently via Firestore.</p>
           </div>
           
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
@@ -138,7 +141,7 @@ export default function PatientsPage() {
                 <DialogHeader>
                   <DialogTitle className="font-headline">Register New Patient</DialogTitle>
                   <DialogDescription>
-                    Fill in the details below to create a new patient profile in the system.
+                    Details will be saved to your Firestore database.
                   </DialogDescription>
                 </DialogHeader>
                 <div className="grid gap-4 py-4">
@@ -237,12 +240,6 @@ export default function PatientsPage() {
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm">
-              <Filter className="mr-2 h-4 w-4" /> Filter
-            </Button>
-            <Button variant="outline" size="sm">Export CSV</Button>
-          </div>
         </div>
 
         <div className="rounded-md border bg-card">
@@ -251,27 +248,32 @@ export default function PatientsPage() {
               <TableRow>
                 <TableHead className="w-[100px]">ID</TableHead>
                 <TableHead>Name</TableHead>
-                <TableHead>Age/Gender</TableHead>
+                <TableHead>Gender</TableHead>
                 <TableHead>Phone</TableHead>
-                <TableHead>Last Visit</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredPatients.length > 0 ? (
+              {isLoading ? (
+                <TableRow>
+                  <TableCell colSpan={6} className="h-24 text-center">
+                    <Loader2 className="h-6 w-6 animate-spin mx-auto text-primary" />
+                    <p className="mt-2 text-xs text-muted-foreground">Loading patients...</p>
+                  </TableCell>
+                </TableRow>
+              ) : filteredPatients.length > 0 ? (
                 filteredPatients.map((patient) => (
                   <TableRow key={patient.id}>
-                    <TableCell className="font-mono text-xs font-semibold">{patient.id}</TableCell>
-                    <TableCell className="font-medium">{patient.name}</TableCell>
-                    <TableCell>{patient.age} / {patient.gender}</TableCell>
-                    <TableCell>{patient.phone}</TableCell>
-                    <TableCell>{patient.lastVisit}</TableCell>
+                    <TableCell className="font-mono text-[10px] font-semibold">{patient.id.slice(0, 8)}</TableCell>
+                    <TableCell className="font-medium">{patient.fullName}</TableCell>
+                    <TableCell className="capitalize">{patient.gender}</TableCell>
+                    <TableCell>{patient.phoneNumber}</TableCell>
                     <TableCell>
                       <Badge 
-                        variant={patient.status === 'IPD' ? 'destructive' : patient.status === 'OPD' ? 'default' : 'outline'}
+                        variant={patient.admissionStatus === 'IPD' ? 'destructive' : patient.admissionStatus === 'OPD' ? 'default' : 'outline'}
                       >
-                        {patient.status}
+                        {patient.admissionStatus}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right">
@@ -288,9 +290,6 @@ export default function PatientsPage() {
                           <DropdownMenuItem>
                             <Edit className="mr-2 h-4 w-4" /> Edit Details
                           </DropdownMenuItem>
-                          <DropdownMenuItem>
-                            <Plus className="mr-2 h-4 w-4" /> New Admission
-                          </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>
@@ -298,8 +297,8 @@ export default function PatientsPage() {
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
-                    No patients found matching your search.
+                  <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">
+                    No patients found.
                   </TableCell>
                 </TableRow>
               )}

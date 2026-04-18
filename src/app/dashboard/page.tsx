@@ -15,7 +15,8 @@ import {
   UserCheck,
   Microscope,
   Pill,
-  Bed
+  Bed,
+  Loader2
 } from 'lucide-react';
 import { 
   Card, 
@@ -36,6 +37,8 @@ import {
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { useFirebase, useCollection, useMemoFirebase } from '@/firebase';
+import { collection } from 'firebase/firestore';
 
 const revenueData = [
   { name: 'Mon', revenue: 4500 },
@@ -47,7 +50,7 @@ const revenueData = [
   { name: 'Sun', revenue: 2500 },
 ];
 
-const appointments = [
+const mockAppointments = [
   { id: '1', patient: 'Sarah Johnson', doctor: 'Dr. Michael Chen', time: '09:00 AM', status: 'Confirmed', type: 'Checkup' },
   { id: '2', patient: 'Robert Wilson', doctor: 'Dr. Sarah Smith', time: '10:30 AM', status: 'Pending', type: 'Consultation' },
   { id: '3', patient: 'Emma Davis', doctor: 'Dr. Michael Chen', time: '11:15 AM', status: 'Confirmed', type: 'Lab Test' },
@@ -55,6 +58,13 @@ const appointments = [
 ];
 
 export default function Dashboard() {
+  const { firestore } = useFirebase();
+  const patientsRef = useMemoFirebase(() => collection(firestore, 'patients'), [firestore]);
+  const doctorsRef = useMemoFirebase(() => collection(firestore, 'doctors'), [firestore]);
+  
+  const { data: patients, isLoading: isLoadingPatients } = useCollection(patientsRef);
+  const { data: doctors, isLoading: isLoadingDoctors } = useCollection(doctorsRef);
+
   // Mock current user for demonstration
   const currentUser = {
     name: "Administrator",
@@ -69,7 +79,7 @@ export default function Dashboard() {
         <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
           <div>
             <h1 className="text-3xl font-bold tracking-tight font-headline">Hospital Dashboard</h1>
-            <p className="text-muted-foreground">Overview of hospital operations for today, Oct 24, 2023.</p>
+            <p className="text-muted-foreground">Real-time overview powered by Firestore.</p>
           </div>
           <div className="flex gap-2">
             <Button className="bg-primary hover:bg-primary/90" asChild>
@@ -84,16 +94,15 @@ export default function Dashboard() {
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           <StatsCard 
             title="Total Patients" 
-            value="2,482" 
+            value={isLoadingPatients ? "..." : (patients?.length || 0)} 
             icon={Users} 
-            trend={{ value: 12, isUp: true }}
-            description="Active patient records"
+            description="Active Firestore records"
           />
           <StatsCard 
-            title="Appointments" 
-            value="42" 
-            icon={Calendar} 
-            description="Scheduled for today"
+            title="Total Doctors" 
+            value={isLoadingDoctors ? "..." : (doctors?.length || 0)} 
+            icon={Activity} 
+            description="Medical staff count"
           />
           <StatsCard 
             title="Admitted" 
@@ -175,7 +184,7 @@ export default function Dashboard() {
                   </h4>
                 </div>
                 <p className="text-xs text-muted-foreground mb-3">
-                  Having trouble explaining jargon to patients? Use our AI assistant.
+                  AI-powered tool for patient communication.
                 </p>
                 <div className="flex items-center gap-2">
                   <Badge variant="secondary" className="text-[10px]">Tachycardia</Badge>
@@ -210,7 +219,7 @@ export default function Dashboard() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {appointments.map((appt) => (
+                {mockAppointments.map((appt) => (
                   <TableRow key={appt.id}>
                     <TableCell className="font-medium">{appt.patient}</TableCell>
                     <TableCell>{appt.doctor}</TableCell>

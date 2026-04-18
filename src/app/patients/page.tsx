@@ -20,7 +20,8 @@ import {
   MoreHorizontal, 
   Eye, 
   Edit,
-  UserPlus
+  UserPlus,
+  Loader2
 } from 'lucide-react';
 import { 
   DropdownMenu, 
@@ -29,8 +30,26 @@ import {
   DropdownMenuTrigger 
 } from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/badge';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
 
-const patientData = [
+const initialPatientData = [
   { id: 'PAT001', name: 'Alice Smith', age: 28, gender: 'Female', phone: '555-0101', lastVisit: '2023-10-20', status: 'OPD' },
   { id: 'PAT002', name: 'Bob Wilson', age: 45, gender: 'Male', phone: '555-0102', lastVisit: '2023-10-22', status: 'IPD' },
   { id: 'PAT003', name: 'Catherine Doe', age: 32, gender: 'Female', phone: '555-0103', lastVisit: '2023-10-15', status: 'Discharged' },
@@ -40,6 +59,24 @@ const patientData = [
 
 export default function PatientsPage() {
   const [searchTerm, setSearchTerm] = useState('');
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const { toast } = useToast();
+
+  const handleAddPatient = (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSubmitting(true);
+    
+    // Simulate API call
+    setTimeout(() => {
+      setIsSubmitting(false);
+      setIsDialogOpen(false);
+      toast({
+        title: "Patient Registered",
+        description: "The new patient record has been successfully created.",
+      });
+    }, 1500);
+  };
 
   return (
     <DashboardShell user={{ name: "Reception Staff", role: "receptionist" }}>
@@ -49,9 +86,76 @@ export default function PatientsPage() {
             <h1 className="text-3xl font-bold tracking-tight font-headline">Patients</h1>
             <p className="text-muted-foreground">Manage and search patient records efficiently.</p>
           </div>
-          <Button className="bg-primary hover:bg-primary/90">
-            <UserPlus className="mr-2 h-4 w-4" /> Add New Patient
-          </Button>
+          
+          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+            <DialogTrigger asChild>
+              <Button className="bg-primary hover:bg-primary/90">
+                <UserPlus className="mr-2 h-4 w-4" /> Add New Patient
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-[500px]">
+              <form onSubmit={handleAddPatient}>
+                <DialogHeader>
+                  <DialogTitle className="font-headline">Register New Patient</DialogTitle>
+                  <DialogDescription>
+                    Fill in the details below to create a new patient profile in the system.
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="grid gap-4 py-4">
+                  <div className="grid grid-cols-4 items-center gap-4">
+                    <Label htmlFor="name" className="text-right">Full Name</Label>
+                    <Input id="name" placeholder="John Doe" className="col-span-3" required />
+                  </div>
+                  <div className="grid grid-cols-4 items-center gap-4">
+                    <Label htmlFor="age" className="text-right">Age</Label>
+                    <Input id="age" type="number" placeholder="30" className="col-span-3" required />
+                  </div>
+                  <div className="grid grid-cols-4 items-center gap-4">
+                    <Label htmlFor="gender" className="text-right">Gender</Label>
+                    <Select required>
+                      <SelectTrigger className="col-span-3">
+                        <SelectValue placeholder="Select gender" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="male">Male</SelectItem>
+                        <SelectItem value="female">Female</SelectItem>
+                        <SelectItem value="other">Other</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="grid grid-cols-4 items-center gap-4">
+                    <Label htmlFor="phone" className="text-right">Phone</Label>
+                    <Input id="phone" placeholder="555-0000" className="col-span-3" required />
+                  </div>
+                  <div className="grid grid-cols-4 items-center gap-4">
+                    <Label htmlFor="status" className="text-right">Initial Status</Label>
+                    <Select defaultValue="OPD">
+                      <SelectTrigger className="col-span-3">
+                        <SelectValue placeholder="Select status" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="OPD">OPD (Outpatient)</SelectItem>
+                        <SelectItem value="IPD">IPD (Inpatient)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <DialogFooter>
+                  <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>Cancel</Button>
+                  <Button type="submit" disabled={isSubmitting}>
+                    {isSubmitting ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Saving...
+                      </>
+                    ) : (
+                      "Register Patient"
+                    )}
+                  </Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
         </div>
 
         <div className="flex flex-col gap-4 md:flex-row md:items-center">
@@ -129,3 +233,5 @@ export default function PatientsPage() {
     </DashboardShell>
   );
 }
+
+const patientData = initialPatientData;

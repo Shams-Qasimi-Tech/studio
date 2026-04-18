@@ -3,7 +3,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Activity, ShieldCheck, Mail, Lock, Loader2 } from 'lucide-react';
+import { Activity, ShieldCheck, Mail, Lock, Loader2, UserCircle, Stethoscope, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -23,6 +23,18 @@ export default function LoginPage() {
     }, 1000);
   };
 
+  const handleQuickLogin = (role: string) => {
+    setLoading(true);
+    // In a real app, this would set the session/role
+    setTimeout(() => {
+      if (role === 'receptionist') {
+        router.push('/patients');
+      } else {
+        router.push('/dashboard');
+      }
+    }, 800);
+  };
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-background p-4 sm:p-6 lg:p-8">
       <div className="w-full max-w-md space-y-8">
@@ -37,9 +49,9 @@ export default function LoginPage() {
         <Card className="border-none shadow-2xl">
           <CardHeader className="space-y-1">
             <CardTitle className="text-2xl font-bold font-headline">Sign In</CardTitle>
-            <CardDescription>Enter your credentials to access the system</CardDescription>
+            <CardDescription>Enter any credentials or use a demo account below</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-6">
             <form onSubmit={handleLogin} className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="email">Work Email</Label>
@@ -85,6 +97,30 @@ export default function LoginPage() {
                 )}
               </Button>
             </form>
+
+            <div className="relative">
+              <div className="absolute inset-0 flex items-center">
+                <span className="w-full border-t" />
+              </div>
+              <div className="relative flex justify-center text-xs uppercase">
+                <span className="bg-card px-2 text-muted-foreground font-semibold">Demo Quick Access</span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-3">
+              <Button variant="outline" size="sm" className="flex flex-col h-auto py-2 gap-1" onClick={() => handleQuickLogin('admin')} disabled={loading}>
+                <UserCircle className="h-4 w-4" />
+                <span className="text-[10px]">Admin</span>
+              </Button>
+              <Button variant="outline" size="sm" className="flex flex-col h-auto py-2 gap-1" onClick={() => handleQuickLogin('doctor')} disabled={loading}>
+                <Stethoscope className="h-4 w-4" />
+                <span className="text-[10px]">Doctor</span>
+              </Button>
+              <Button variant="outline" size="sm" className="flex flex-col h-auto py-2 gap-1" onClick={() => handleQuickLogin('receptionist')} disabled={loading}>
+                <Users className="h-4 w-4" />
+                <span className="text-[10px]">Staff</span>
+              </Button>
+            </div>
           </CardContent>
           <CardFooter className="flex flex-col space-y-4 text-center">
             <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
@@ -95,7 +131,7 @@ export default function LoginPage() {
         </Card>
 
         <div className="text-center text-sm text-muted-foreground">
-          &copy; 2023 HealthSphere Medical Solutions. All rights reserved.
+          &copy; 2026 HealthSphere Medical Solutions. All rights reserved.
         </div>
       </div>
     </div>

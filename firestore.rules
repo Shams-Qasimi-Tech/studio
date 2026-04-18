@@ -1,0 +1,264 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * HEALTHSPHERE EHR SECURITY RULES
+     * 
+     * Core Philosophy: 
+     * This ruleset implements a robust Role-Based Access Control (RBAC) model specifically designed 
+     * for a healthcare environment. It prioritizes "Authorization Independence" by utilizing 
+     * dedicated lookup collections for roles, avoiding slow cross-document fetches during 
+     * security evaluations.
+     * 
+     * Data Structure:
+     * - Root collections house primary healthcare entities (Patients, EMRs, Appointments).
+     * - Role-specific lookup collections (/roles_admin, /roles_nurse, etc.) provide atomic 
+     *   verification of user permissions.
+     * - Private user data (Notifications) is stored in user-scoped subcollections.
+     * 
+     * Key Security Decisions:
+     * - Role Verification: Rules check for the existence of a UID in specialized role collections 
+     *   (e.g., /roles_admin/{uid}) for high-performance authorization.
+     * - Denormalization: Critical IDs (patientId, doctorId) are required on documents to allow 
+     *   direct ownership and association checks without additional database reads.
+     * - Prototyping Flexibility: While authorization is strictly enforced based on roles and 
+     *   ownership, internal data schemas are not strictly validated to allow for rapid 
+     *   development iteration.
+     * - Audit Trail: Activity logs are treated as system-driven records, generally restricted 
+     *   from direct client-side modification.
+     */
+
+    // --- HELPER FUNCTIONS ---
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isExistingOwner(userId) {
+      return resource != null && isOwner(userId);
+    }
+
+    // Role-based lookup functions using existence checks for performance
+    function hasRole(role) {
+      // FIX: The path argument to exists() can be a string literal with interpolation.
+      // Removed redundant `path()` wrapper as `exists()` handles interpolated strings directly,
+      // which also resolves the "Unused variable: role" warning by the linter.
+      return isSignedIn() && exists('/databases/$(database)/documents/roles_$(role)/$(request.auth.uid)');
+    }
+
+    function isAdmin() { return hasRole('admin'); }
+    function isReceptionist() { return hasRole('receptionist'); }
+    function isNurse() { return hasRole('nurse'); }
+    function isPharmacist() { return hasRole('pharmacist'); }
+    function isLabTech() { return hasRole('lab_technician'); }
+    function isAccountant() { return hasRole('accountant'); }
+    
+    // Doctors have a specialized collection that acts as their role check
+    function isDoctor() {
+      // FIX: The path argument to exists() can be a string literal with interpolation.
+      // Removed redundant `path()` wrapper as `exists()` handles interpolated strings directly.
+      return isSignedIn() && exists('/databases/$(database)/documents/doctors/$(request.auth.uid)');
+    }
+
+    // Staff access helper (any clinical or administrative staff)
+    function isStaff() {
+      return isAdmin() || isReceptionist() || isNurse() || isDoctor() || isPharmacist() || isLabTech() || isAccountant();
+    }
+
+    // --- COLLECTION RULES ---
+
+    /**
+     * @description Rules for the User directory. Users manage their own profiles; Admins manage all.
+     * @path /users/{userId}
+     * @allow User 'abc' (get) their own profile.
+     * @deny User 'xyz' (update) User 'abc's profile.
+     * @principle Enforces path-based ownership for profile management.
+     */
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isStaff();
+      allow list: if isStaff();
+      allow create: if isOwner(userId);
+      allow update: if (isOwner(userId) || isAdmin()) && resource != null;
+      allow delete: if isAdmin() && resource != null;
+
+      /**
+       * @description User-specific notifications. Strict private access.
+       * @path /users/{userId}/notifications/{notificationId}
+       * @allow User 'abc' (list) their own notifications.
+       * @deny User 'nurse_1' (get) User 'abc's notifications.
+       * @principle Path-based ownership for private subcollections.
+       */
+      match /notifications/{notificationId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isSignedIn(); // System or other users might trigger notifications
+        allow update, delete: if isExistingOwner(userId);
+      }
+    }
+
+    /**
+     * @description Role lookup collections. Read-only for authorization checks; Admin managed.
+     * @path /roles_{role}/{userId}
+     */
+    match /roles_admin/{userId} { allow read: if isSignedIn(); allow write: if isAdmin(); }
+    match /roles_receptionist/{userId} { allow read: if isSignedIn(); allow write: if isAdmin(); }
+    match /roles_nurse/{userId} { allow read: if isSignedIn(); allow write: if isAdmin(); }
+    match /roles_pharmacist/{userId} { allow read: if isSignedIn(); allow write: if isAdmin(); }
+    match /roles_lab_technician/{userId} { allow read: if isSignedIn(); allow write: if isAdmin(); }
+    match /roles_accountant/{userId} { allow read: if isSignedIn(); allow write: if isAdmin(); }
+
+    /**
+     * @description Doctor professional profiles.
+     * @path /doctors/{doctorId}
+     * @allow Any staff (get) a doctor's bio.
+     * @deny Doctor 'A' (update) Doctor 'B's profile.
+     * @principle Ownership for professional data tied to Auth UID.
+     */
+    match /doctors/{doctorId} {
+      allow get, list: if isStaff();
+      allow create: if isOwner(doctorId);
+      allow update: if (isExistingOwner(doctorId) || isAdmin()) && resource != null;
+      allow delete: if isAdmin() && resource != null;
+    }
+
+    /**
+     * @description Comprehensive patient records. Restricted to clinical and admin staff.
+     * @path /patients/{patientId}
+     * @allow Nurse (create) a new patient record.
+     * @deny Pharmacist (delete) a patient record.
+     * @principle Role-based access for sensitive medical demographics.
+     */
+    match /patients/{patientId} {
+      allow get, list: if isAdmin() || isDoctor() || isNurse() || isReceptionist();
+      allow create: if isAdmin() || isReceptionist() || isNurse();
+      allow update: if (isAdmin() || isReceptionist() || isNurse() || isDoctor()) && resource != null;
+      allow delete: if isAdmin() && resource != null;
+    }
+
+    /**
+     * @description Scheduled appointments. Controlled by administrative staff and assigned doctors.
+     * @path /appointments/{appointmentId}
+     * @allow Receptionist (create) an appointment.
+     * @deny Doctor 'A' (update) an appointment where doctorId is 'Doctor B'.
+     * @principle Denormalized doctorId allows per-document ownership checks.
+     */
+    match /appointments/{appointmentId} {
+      allow get, list: if isStaff();
+      allow create: if isAdmin() || isReceptionist() || isNurse();
+      allow update: if (isAdmin() || isReceptionist() || resource.data.doctorId == request.auth.uid) && resource != null;
+      allow delete: if (isAdmin() || isReceptionist()) && resource != null;
+    }
+
+    /**
+     * @description Patient admission and ward management.
+     * @path /admissions/{admissionId}
+     * @allow Nurse (update) an admission record's bed number.
+     * @deny Accountant (create) an admission.
+     * @principle Restricts ward management to clinical and admin staff.
+     */
+    match /admissions/{admissionId} {
+      allow get, list: if isStaff();
+      allow create, update: if isAdmin() || isReceptionist() || isNurse() || isDoctor();
+      allow delete: if isAdmin() && resource != null;
+    }
+
+    /**
+     * @description Electronic Medical Records (EMRs). Highly sensitive clinical data.
+     * @path /emrs/{emrId}
+     * @allow The doctor who created the EMR (update) their notes.
+     * @deny Receptionist (get) an EMR.
+     * @principle Clinical role-gate combined with creator ownership.
+     */
+    match /emrs/{emrId} {
+      allow get, list: if isAdmin() || isDoctor() || isNurse();
+      allow create: if isDoctor();
+      allow update: if (isAdmin() || resource.data.doctorId == request.auth.uid) && resource != null;
+      allow delete: if isAdmin() && resource != null;
+    }
+
+    /**
+     * @description Prescriptions. Viewable by doctors and pharmacists.
+     * @path /prescriptions/{prescriptionId}
+     * @allow Pharmacist (get) a prescription to dispense medicine.
+     * @deny Lab Technician (list) prescriptions.
+     * @principle Cross-role collaboration (Doctor/Pharmacist) using role lookups.
+     */
+    match /prescriptions/{prescriptionId} {
+      allow get, list: if isAdmin() || isDoctor() || isNurse() || isPharmacist();
+      allow create: if isDoctor();
+      allow update: if (isAdmin() || isPharmacist() || resource.data.doctorId == request.auth.uid) && resource != null;
+      allow delete: if isAdmin() && resource != null;
+    }
+
+    /**
+     * @description Pharmacy inventory management.
+     * @path /medicines/{medicineId}
+     * @allow Pharmacist (update) stock levels.
+     * @deny Receptionist (write) to inventory.
+     * @principle Inventory access restricted to Pharmacists and Admins.
+     */
+    match /medicines/{medicineId} {
+      allow get, list: if isStaff();
+      allow create, update: if isAdmin() || isPharmacist();
+      allow delete: if isAdmin() && resource != null;
+    }
+
+    /**
+     * @description Laboratory test requests.
+     * @path /lab_test_requests/{requestId}
+     * @allow Lab Technician (list) pending test requests.
+     * @deny Accountant (get) a lab test request.
+     * @principle Facilitates workflow between Doctors and Lab Technicians.
+     */
+    match /lab_test_requests/{requestId} {
+      allow get, list: if isAdmin() || isDoctor() || isNurse() || isLabTech();
+      allow create: if isDoctor() || isNurse();
+      allow update: if (isAdmin() || isLabTech() || resource.data.doctorId == request.auth.uid) && resource != null;
+      allow delete: if isAdmin() && resource != null;
+    }
+
+    /**
+     * @description Laboratory results and reports.
+     * @path /lab_results/{resultId}
+     * @allow Lab Technician (create) the result record.
+     * @deny Nurse (delete) a lab result.
+     * @principle Ownership for creators (Lab Techs) and view access for Doctors.
+     */
+    match /lab_results/{resultId} {
+      allow get, list: if isAdmin() || isDoctor() || isNurse() || isLabTech();
+      allow create: if isLabTech();
+      allow update: if (isAdmin() || isLabTech() || isDoctor()) && resource != null;
+      allow delete: if isAdmin() && resource != null;
+    }
+
+    /**
+     * @description Financial invoices and billing.
+     * @path /invoices/{invoiceId}
+     * @allow Accountant (create) a patient invoice.
+     * @deny Lab Technician (list) invoices.
+     * @principle Restricts financial data to Accountants, Receptionists, and Admins.
+     */
+    match /invoices/{invoiceId} {
+      allow get, list: if isAdmin() || isAccountant() || isReceptionist();
+      allow create, update: if isAdmin() || isAccountant() || isReceptionist();
+      allow delete: if isAdmin() && resource != null;
+    }
+
+    /**
+     * @description System activity logs for auditing.
+     * @path /activity_logs/{logId}
+     * @allow Admin (list) activity logs.
+     * @deny Any user (delete) an activity log.
+     * @principle Read-only audit trail for administrators.
+     */
+    match /activity_logs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isSignedIn(); // Allow apps to report activities
+      allow update, delete: if false; // Audit logs should be immutable
+    }
+  }
+}

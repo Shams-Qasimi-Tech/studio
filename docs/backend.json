@@ -1,0 +1,1127 @@
+{
+  "entities": {
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user account within the HealthSphere EHR system, storing general profile information and their assigned role. Authentication details like passwords are managed externally by Firebase Authentication.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the User entity."
+        },
+        "email": {
+          "type": "string",
+          "description": "The email address of the user, used for login.",
+          "format": "email"
+        },
+        "fullName": {
+          "type": "string",
+          "description": "The full name of the user."
+        },
+        "role": {
+          "type": "string",
+          "description": "The assigned role of the user, determining their access permissions. (Admin, Doctor, Receptionist, Nurse, Pharmacist, Lab Technician, Accountant)"
+        },
+        "phoneNumber": {
+          "type": "string",
+          "description": "The contact phone number of the user."
+        },
+        "address": {
+          "type": "string",
+          "description": "The physical address of the user."
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Indicates whether the user account is active."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the user account was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the user account was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "email",
+        "fullName",
+        "role",
+        "isActive",
+        "createdAt"
+      ]
+    },
+    "Patient": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Patient",
+      "type": "object",
+      "description": "Stores comprehensive demographic and essential medical information for each patient registered in the system.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Patient entity (often referred to as Patient ID)."
+        },
+        "fullName": {
+          "type": "string",
+          "description": "The full name of the patient."
+        },
+        "dateOfBirth": {
+          "type": "string",
+          "description": "The patient's date of birth.",
+          "format": "date"
+        },
+        "gender": {
+          "type": "string",
+          "description": "The gender of the patient."
+        },
+        "phoneNumber": {
+          "type": "string",
+          "description": "The primary contact phone number for the patient."
+        },
+        "address": {
+          "type": "string",
+          "description": "The patient's residential address."
+        },
+        "emergencyContactName": {
+          "type": "string",
+          "description": "The full name of the patient's emergency contact."
+        },
+        "emergencyContactPhone": {
+          "type": "string",
+          "description": "The phone number of the patient's emergency contact."
+        },
+        "medicalHistorySummary": {
+          "type": "string",
+          "description": "A summary of the patient's relevant medical history."
+        },
+        "allergies": {
+          "type": "array",
+          "description": "A list of known allergies for the patient.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "bloodGroup": {
+          "type": "string",
+          "description": "The patient's blood group."
+        },
+        "admissionStatus": {
+          "type": "string",
+          "description": "Current admission status of the patient (e.g., Outpatient, Admitted, Discharged)."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the patient record was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the patient record was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "fullName",
+        "dateOfBirth",
+        "gender",
+        "phoneNumber",
+        "address",
+        "emergencyContactName",
+        "emergencyContactPhone",
+        "admissionStatus",
+        "createdAt"
+      ]
+    },
+    "Doctor": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Doctor",
+      "type": "object",
+      "description": "Contains specific professional details for doctors, linked to their general user accounts.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Doctor entity."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to the User entity for this doctor. (Relationship: User 1:1 Doctor)"
+        },
+        "specialization": {
+          "type": "string",
+          "description": "The primary medical specialization of the doctor."
+        },
+        "contactNumber": {
+          "type": "string",
+          "description": "The professional contact number for the doctor."
+        },
+        "bio": {
+          "type": "string",
+          "description": "A brief biographical summary or professional statement for the doctor."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the doctor record was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the doctor record was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "specialization",
+        "contactNumber",
+        "createdAt"
+      ]
+    },
+    "Appointment": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Appointment",
+      "type": "object",
+      "description": "Manages scheduled appointments between patients and doctors, including date, time, and status.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Appointment entity."
+        },
+        "patientId": {
+          "type": "string",
+          "description": "Reference to the Patient entity for whom the appointment is scheduled. (Relationship: Patient 1:N Appointment)"
+        },
+        "doctorId": {
+          "type": "string",
+          "description": "Reference to the Doctor entity assigned to the appointment. (Relationship: Doctor 1:N Appointment)"
+        },
+        "appointmentDateTime": {
+          "type": "string",
+          "description": "The date and time of the appointment.",
+          "format": "date-time"
+        },
+        "status": {
+          "type": "string",
+          "description": "The current status of the appointment (e.g., pending, confirmed, completed, cancelled)."
+        },
+        "reasonForVisit": {
+          "type": "string",
+          "description": "A brief description of the reason for the patient's visit."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Any additional notes or instructions related to the appointment."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the appointment was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the appointment was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "patientId",
+        "doctorId",
+        "appointmentDateTime",
+        "status",
+        "reasonForVisit",
+        "createdAt"
+      ]
+    },
+    "Admission": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Admission",
+      "type": "object",
+      "description": "Records details related to patient admissions, including inpatient (IPD) and outpatient (OPD) services, room assignments, and admission/discharge dates.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Admission entity."
+        },
+        "patientId": {
+          "type": "string",
+          "description": "Reference to the Patient entity who is being admitted. (Relationship: Patient 1:N Admission)"
+        },
+        "admissionDate": {
+          "type": "string",
+          "description": "The date and time of the patient's admission.",
+          "format": "date-time"
+        },
+        "dischargeDate": {
+          "type": "string",
+          "description": "The date and time of the patient's discharge (optional, null if not discharged).",
+          "format": "date-time"
+        },
+        "admissionType": {
+          "type": "string",
+          "description": "Type of admission, either 'OPD' (Outpatient Department) or 'IPD' (Inpatient Department)."
+        },
+        "wardNumber": {
+          "type": "string",
+          "description": "The ward number where the patient is assigned (relevant for IPD)."
+        },
+        "roomNumber": {
+          "type": "string",
+          "description": "The room number where the patient is assigned (relevant for IPD)."
+        },
+        "bedNumber": {
+          "type": "string",
+          "description": "The bed number assigned to the patient (relevant for IPD)."
+        },
+        "reasonForAdmission": {
+          "type": "string",
+          "description": "The primary reason for the patient's admission."
+        },
+        "treatmentNotes": {
+          "type": "string",
+          "description": "Initial or summary treatment notes upon admission."
+        },
+        "currentStatus": {
+          "type": "string",
+          "description": "The current status of the admission (e.g., Admitted, Discharged)."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the admission record was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the admission record was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "patientId",
+        "admissionDate",
+        "admissionType",
+        "reasonForAdmission",
+        "currentStatus",
+        "createdAt"
+      ]
+    },
+    "ElectronicMedicalRecord": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ElectronicMedicalRecord",
+      "type": "object",
+      "description": "Stores detailed medical records for each patient visit, including symptoms, diagnosis, treatment notes, and references to associated prescriptions and uploaded files.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Electronic Medical Record (EMR) entity."
+        },
+        "patientId": {
+          "type": "string",
+          "description": "Reference to the Patient entity for whom this EMR is recorded. (Relationship: Patient 1:N ElectronicMedicalRecord)"
+        },
+        "doctorId": {
+          "type": "string",
+          "description": "Reference to the Doctor entity who created this EMR. (Relationship: Doctor 1:N ElectronicMedicalRecord)"
+        },
+        "visitDate": {
+          "type": "string",
+          "description": "The date and time of the patient's visit.",
+          "format": "date-time"
+        },
+        "symptoms": {
+          "type": "array",
+          "description": "A list of symptoms reported or observed during the visit.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "diagnosis": {
+          "type": "array",
+          "description": "A list of diagnoses made by the doctor for this visit.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "notes": {
+          "type": "string",
+          "description": "General notes or observations recorded by the doctor."
+        },
+        "fileUrls": {
+          "type": "array",
+          "description": "An array of URLs pointing to uploaded medical files or reports associated with this EMR. (e.g., lab results, imaging scans)",
+          "items": {
+            "type": "string"
+          }
+        },
+        "prescriptionIds": {
+          "type": "array",
+          "description": "References to Prescription entities issued during this visit. (Relationship: ElectronicMedicalRecord 1:N Prescription)",
+          "items": {
+            "type": "string"
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the EMR was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the EMR was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "patientId",
+        "doctorId",
+        "visitDate",
+        "diagnosis",
+        "createdAt"
+      ]
+    },
+    "Prescription": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Prescription",
+      "type": "object",
+      "description": "Details a specific prescription issued by a doctor, including medications, dosage, and instructions, viewable by pharmacists.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Prescription entity."
+        },
+        "emrId": {
+          "type": "string",
+          "description": "Reference to the ElectronicMedicalRecord entity this prescription belongs to. (Relationship: ElectronicMedicalRecord 1:N Prescription)"
+        },
+        "patientId": {
+          "type": "string",
+          "description": "Reference to the Patient entity for whom the prescription is issued. (Relationship: Patient 1:N Prescription)"
+        },
+        "doctorId": {
+          "type": "string",
+          "description": "Reference to the Doctor entity who issued the prescription. (Relationship: Doctor 1:N Prescription)"
+        },
+        "prescriptionDate": {
+          "type": "string",
+          "description": "The date and time when the prescription was issued.",
+          "format": "date-time"
+        },
+        "medications": {
+          "type": "array",
+          "description": "A list of medications prescribed, including details for each.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "notes": {
+          "type": "string",
+          "description": "Any additional notes or instructions from the doctor for the pharmacist or patient."
+        },
+        "status": {
+          "type": "string",
+          "description": "The current status of the prescription (e.g., Issued, Dispensed, Reviewed)."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the prescription was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the prescription was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "emrId",
+        "patientId",
+        "doctorId",
+        "prescriptionDate",
+        "medications",
+        "status",
+        "createdAt"
+      ]
+    },
+    "Medicine": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Medicine",
+      "type": "object",
+      "description": "Manages the inventory of medicines in the pharmacy, including stock levels, expiry dates, and supplier information.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Medicine entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "The commercial or generic name of the medicine."
+        },
+        "category": {
+          "type": "string",
+          "description": "The category or type of medicine (e.g., Antibiotic, Painkiller, Vitamin)."
+        },
+        "description": {
+          "type": "string",
+          "description": "A brief description of the medicine, including dosage form and strength."
+        },
+        "stockQuantity": {
+          "type": "number",
+          "description": "The current quantity of the medicine available in stock."
+        },
+        "unitPrice": {
+          "type": "number",
+          "description": "The selling price per unit of the medicine."
+        },
+        "expiryDate": {
+          "type": "string",
+          "description": "The expiration date of the medicine batch.",
+          "format": "date"
+        },
+        "supplierName": {
+          "type": "string",
+          "description": "The name of the supplier or manufacturer of the medicine."
+        },
+        "supplierContact": {
+          "type": "string",
+          "description": "Contact information for the supplier."
+        },
+        "lowStockThreshold": {
+          "type": "number",
+          "description": "The quantity below which a low stock alert should be triggered."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the medicine record was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the medicine record was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "category",
+        "stockQuantity",
+        "unitPrice",
+        "expiryDate",
+        "supplierName",
+        "lowStockThreshold",
+        "createdAt"
+      ]
+    },
+    "LabTestRequest": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "LabTestRequest",
+      "type": "object",
+      "description": "Records requests for laboratory tests made by doctors for patients.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the LabTestRequest entity."
+        },
+        "patientId": {
+          "type": "string",
+          "description": "Reference to the Patient entity for whom the test is requested. (Relationship: Patient 1:N LabTestRequest)"
+        },
+        "doctorId": {
+          "type": "string",
+          "description": "Reference to the Doctor entity who requested the test. (Relationship: Doctor 1:N LabTestRequest)"
+        },
+        "requestedDate": {
+          "type": "string",
+          "description": "The date and time when the lab test was requested.",
+          "format": "date-time"
+        },
+        "testNames": {
+          "type": "array",
+          "description": "A list of names of the lab tests requested.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "status": {
+          "type": "string",
+          "description": "The current status of the lab test request (e.g., Pending, In Progress, Completed, Cancelled)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Any additional notes or instructions related to the lab test request."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the lab test request was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the lab test request was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "patientId",
+        "doctorId",
+        "requestedDate",
+        "testNames",
+        "status",
+        "createdAt"
+      ]
+    },
+    "LabResult": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "LabResult",
+      "type": "object",
+      "description": "Stores the results and reports for completed laboratory tests.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the LabResult entity."
+        },
+        "labTestRequestId": {
+          "type": "string",
+          "description": "Reference to the LabTestRequest entity this result corresponds to. (Relationship: LabTestRequest 1:1 LabResult)"
+        },
+        "patientId": {
+          "type": "string",
+          "description": "Reference to the Patient entity for whom the test was performed. (Relationship: Patient 1:N LabResult)"
+        },
+        "labTechnicianId": {
+          "type": "string",
+          "description": "Reference to the User entity (Lab Technician) who performed or processed the test. (Relationship: User 1:N LabResult)"
+        },
+        "resultDate": {
+          "type": "string",
+          "description": "The date and time when the lab results were available.",
+          "format": "date-time"
+        },
+        "resultDetails": {
+          "type": "string",
+          "description": "Detailed text description or summary of the lab test results."
+        },
+        "reportFileUrl": {
+          "type": "string",
+          "description": "URL to the uploaded full lab report file in Firebase Storage.",
+          "format": "uri"
+        },
+        "isReviewedByDoctor": {
+          "type": "boolean",
+          "description": "Indicates whether the lab results have been reviewed by a doctor."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the lab result record was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the lab result record was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "labTestRequestId",
+        "patientId",
+        "labTechnicianId",
+        "resultDate",
+        "resultDetails",
+        "isReviewedByDoctor",
+        "createdAt"
+      ]
+    },
+    "Invoice": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Invoice",
+      "type": "object",
+      "description": "Generates and manages financial invoices for patient services, including itemized charges and payment status.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Invoice entity."
+        },
+        "patientId": {
+          "type": "string",
+          "description": "Reference to the Patient entity to whom the invoice is issued. (Relationship: Patient 1:N Invoice)"
+        },
+        "invoiceDate": {
+          "type": "string",
+          "description": "The date when the invoice was generated.",
+          "format": "date-time"
+        },
+        "dueDate": {
+          "type": "string",
+          "description": "The due date for payment of the invoice.",
+          "format": "date"
+        },
+        "items": {
+          "type": "array",
+          "description": "An array of itemized charges on the invoice, each with description, quantity, unit price, and total amount.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "totalAmount": {
+          "type": "number",
+          "description": "The total amount of the invoice."
+        },
+        "paidAmount": {
+          "type": "number",
+          "description": "The amount of the invoice that has already been paid."
+        },
+        "status": {
+          "type": "string",
+          "description": "The current payment status of the invoice (e.g., Paid, Unpaid, Partial)."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "description": "The method used for payment, if any."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Any additional notes or remarks on the invoice."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the invoice was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the invoice was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "patientId",
+        "invoiceDate",
+        "totalAmount",
+        "paidAmount",
+        "status",
+        "createdAt"
+      ]
+    },
+    "ActivityLog": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ActivityLog",
+      "type": "object",
+      "description": "Records significant user activities and system events for audit trail and security purposes.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the ActivityLog entry."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to the User entity who performed the activity. (Relationship: User 1:N ActivityLog)"
+        },
+        "activityType": {
+          "type": "string",
+          "description": "A category or type of the activity (e.g., 'PatientAdded', 'AppointmentScheduled', 'EMRUpdated')."
+        },
+        "description": {
+          "type": "string",
+          "description": "A detailed description of the activity performed."
+        },
+        "entityIdAffected": {
+          "type": "string",
+          "description": "The ID of the entity that was affected by the activity (e.g., patientId, appointmentId)."
+        },
+        "entityTypeAffected": {
+          "type": "string",
+          "description": "The type of the entity that was affected (e.g., 'Patient', 'Appointment')."
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "The date and time when the activity occurred.",
+          "format": "date-time"
+        },
+        "ipAddress": {
+          "type": "string",
+          "description": "The IP address from which the activity was performed (optional for enhanced auditing)."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "activityType",
+        "description",
+        "timestamp"
+      ]
+    },
+    "Notification": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Notification",
+      "type": "object",
+      "description": "Manages notifications for users, such as appointment reminders, low stock alerts, or new lab results.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Notification entity."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to the User entity who is the recipient of the notification. (Relationship: User 1:N Notification)"
+        },
+        "message": {
+          "type": "string",
+          "description": "The content of the notification message."
+        },
+        "type": {
+          "type": "string",
+          "description": "The type or category of the notification (e.g., 'AppointmentReminder', 'LowStockAlert', 'NewLabResult')."
+        },
+        "targetEntityId": {
+          "type": "string",
+          "description": "Optional: The ID of the related entity (e.g., Appointment ID, Medicine ID, LabResult ID) that the notification refers to."
+        },
+        "targetEntityType": {
+          "type": "string",
+          "description": "Optional: The type of the related entity (e.g., 'Appointment', 'Medicine', 'LabResult')."
+        },
+        "isRead": {
+          "type": "boolean",
+          "description": "Indicates whether the user has read the notification."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the notification was created.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "message",
+        "type",
+        "isRead",
+        "createdAt"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user profile information, including their primary role. The `userId` corresponds to the Firebase Authentication UID. This collection serves as the central directory for all staff accounts."
+        }
+      },
+      {
+        "path": "/roles_admin/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "A lookup collection for users with the 'Admin' role, where `userId` is the Firebase Auth UID. Used for fast, authorization-independent checks in security rules. Maintained by a Cloud Function synchronized with `/users/{userId}.role`.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user (Firebase Auth UID) who has the Admin role."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/roles_receptionist/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "A lookup collection for users with the 'Receptionist' role, where `userId` is the Firebase Auth UID. Used for authorization-independent checks in security rules. Maintained by a Cloud Function synchronized with `/users/{userId}.role`.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user (Firebase Auth UID) who has the Receptionist role."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/roles_nurse/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "A lookup collection for users with the 'Nurse' role, where `userId` is the Firebase Auth UID. Used for authorization-independent checks in security rules. Maintained by a Cloud Function synchronized with `/users/{userId}.role`.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user (Firebase Auth UID) who has the Nurse role."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/roles_pharmacist/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "A lookup collection for users with the 'Pharmacist' role, where `userId` is the Firebase Auth UID. Used for authorization-independent checks in security rules. Maintained by a Cloud Function synchronized with `/users/{userId}.role`.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user (Firebase Auth UID) who has the Pharmacist role."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/roles_lab_technician/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "A lookup collection for users with the 'Lab Technician' role, where `userId` is the Firebase Auth UID. Used for authorization-independent checks in security rules. Maintained by a Cloud Function synchronized with `/users/{userId}.role`.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user (Firebase Auth UID) who has the Lab Technician role."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/roles_accountant/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "A lookup collection for users with the 'Accountant' role, where `userId` is the Firebase Auth UID. Used for authorization-independent checks in security rules. Maintained by a Cloud Function synchronized with `/users/{userId}.role`.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user (Firebase Auth UID) who has the Accountant role."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/doctors/{doctorId}",
+        "definition": {
+          "entityName": "Doctor",
+          "schema": {
+            "$ref": "#/backend/entities/Doctor"
+          },
+          "description": "Stores professional details specific to doctors, linked to their general user accounts. The `doctorId` is the Firebase Auth UID of the corresponding user, enabling direct authorization checks (e.g., `request.auth.uid == doctorId`).",
+          "params": [
+            {
+              "name": "doctorId",
+              "description": "The unique identifier of the doctor, which is also their Firebase Auth UID."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/patients/{patientId}",
+        "definition": {
+          "entityName": "Patient",
+          "schema": {
+            "$ref": "#/backend/entities/Patient"
+          },
+          "description": "Contains comprehensive demographic and essential medical information for each patient. Accessible by authorized staff roles (Admin, Doctor, Receptionist, Nurse).",
+          "params": [
+            {
+              "name": "patientId",
+              "description": "The unique identifier for the patient."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/appointments/{appointmentId}",
+        "definition": {
+          "entityName": "Appointment",
+          "schema": {
+            "$ref": "#/backend/entities/Appointment"
+          },
+          "description": "Manages scheduled appointments. Includes denormalized `patientId` and `doctorId` for direct authorization checks and efficient querying for doctors' specific appointments.",
+          "params": [
+            {
+              "name": "appointmentId",
+              "description": "The unique identifier for the appointment."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/admissions/{admissionId}",
+        "definition": {
+          "entityName": "Admission",
+          "schema": {
+            "$ref": "#/backend/entities/Admission"
+          },
+          "description": "Records patient admission and discharge details. Includes denormalized `patientId` for linking to patient records and enabling access control.",
+          "params": [
+            {
+              "name": "admissionId",
+              "description": "The unique identifier for the admission record."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/emrs/{emrId}",
+        "definition": {
+          "entityName": "ElectronicMedicalRecord",
+          "schema": {
+            "$ref": "#/backend/entities/ElectronicMedicalRecord"
+          },
+          "description": "Stores detailed medical records for each patient visit. Includes denormalized `patientId` and `doctorId` for direct authorization (e.g., only the assigned doctor can modify) and efficient data retrieval.",
+          "params": [
+            {
+              "name": "emrId",
+              "description": "The unique identifier for the Electronic Medical Record."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/prescriptions/{prescriptionId}",
+        "definition": {
+          "entityName": "Prescription",
+          "schema": {
+            "$ref": "#/backend/entities/Prescription"
+          },
+          "description": "Details prescriptions issued by doctors. Includes denormalized `emrId`, `patientId`, and `doctorId` for authorization (e.g., doctor can view/edit their own, pharmacist can view all) and data linkage.",
+          "params": [
+            {
+              "name": "prescriptionId",
+              "description": "The unique identifier for the prescription."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/medicines/{medicineId}",
+        "definition": {
+          "entityName": "Medicine",
+          "schema": {
+            "$ref": "#/backend/entities/Medicine"
+          },
+          "description": "Manages the inventory of medicines. Access is generally controlled by Pharmacist role and Admin, maintaining a homogeneous security posture for the collection.",
+          "params": [
+            {
+              "name": "medicineId",
+              "description": "The unique identifier for the medicine."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/lab_test_requests/{requestId}",
+        "definition": {
+          "entityName": "LabTestRequest",
+          "schema": {
+            "$ref": "#/backend/entities/LabTestRequest"
+          },
+          "description": "Records requests for laboratory tests. Includes denormalized `patientId` and `doctorId` for direct authorization (e.g., doctors can manage their requests) and efficient querying for lab technicians.",
+          "params": [
+            {
+              "name": "requestId",
+              "description": "The unique identifier for the lab test request."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/lab_results/{resultId}",
+        "definition": {
+          "entityName": "LabResult",
+          "schema": {
+            "$ref": "#/backend/entities/LabResult"
+          },
+          "description": "Stores results and reports for completed laboratory tests. Includes denormalized `labTestRequestId`, `patientId`, and `labTechnicianId` for direct authorization and data linkage, allowing lab technicians to manage and doctors to view.",
+          "params": [
+            {
+              "name": "resultId",
+              "description": "The unique identifier for the lab result."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/invoices/{invoiceId}",
+        "definition": {
+          "entityName": "Invoice",
+          "schema": {
+            "$ref": "#/backend/entities/Invoice"
+          },
+          "description": "Generates and manages financial invoices. Includes denormalized `patientId` for linking to patient records and enabling access control for accountants and receptionists.",
+          "params": [
+            {
+              "name": "invoiceId",
+              "description": "The unique identifier for the invoice."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/activity_logs/{logId}",
+        "definition": {
+          "entityName": "ActivityLog",
+          "schema": {
+            "$ref": "#/backend/entities/ActivityLog"
+          },
+          "description": "Records significant user activities and system events for audit purposes. Includes denormalized `userId` for tracking. Primarily read-only for Admins, written via secure Cloud Functions.",
+          "params": [
+            {
+              "name": "logId",
+              "description": "The unique identifier for the activity log entry."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/notifications/{notificationId}",
+        "definition": {
+          "entityName": "Notification",
+          "schema": {
+            "$ref": "#/backend/entities/Notification"
+          },
+          "description": "Manages notifications specific to each user. This subcollection enforces strict path-based ownership, meaning only the authenticated user matching `{userId}` can access their notifications, ensuring strong authorization independence.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user (Firebase Auth UID) who is the recipient of the notification."
+            },
+            {
+              "name": "notificationId",
+              "description": "The unique identifier for the notification."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore data structure for HealthSphere EHR is designed to be secure, scalable, and highly debuggable, strictly adhering to the provided core design principles and strategy mandates. \n\n**Authorization Independence (CRITICAL) & DBAC:** To eliminate hierarchical authorization dependencies and avoid `get()` calls in security rules for role-based access, a dedicated collection for each role (e.g., `/roles_admin/{userId}`, `/roles_receptionist/{userId}`) is implemented. These collections will store documents where the ID is the `userId` (Firebase Auth UID) of a user assigned that role. A Cloud Function will be responsible for synchronizing these role-specific collections with the `role` field in the `/users/{userId}` document. This allows security rules to check `exists(/databases/$(database)/documents/roles_admin/$(request.auth.uid))` for efficient and atomic role verification without needing to fetch the user's full profile.\n\nFor entities like `Doctor`, a dedicated collection `/doctors/{doctorId}` also implicitly serves as a role lookup for doctors, where `doctorId` is the `userId`.\n\n**Authorization Independence via Denormalization:** For relationships between entities where authorization depends on ownership or association, critical authorization fields are denormalized into the child documents. For example:\n*   `Appointment` documents include `patientId` and `doctorId`.\n*   `ElectronicMedicalRecord` documents include `patientId` and `doctorId`.\n*   `Prescription` documents include `patientId` and `doctorId`.\n*   `LabTestRequest` documents include `patientId` and `doctorId`.\n*   `LabResult` documents include `patientId` and `labTechnicianId`.\n\nThis denormalization allows security rules to directly check `request.auth.uid == resource.data.doctorId` (or `labTechnicianId`) within the document itself, completely avoiding `get()` calls to parent documents and enabling atomic write operations.\n\n**Structural Segregation & QAPs (Rules are not Filters):**\nEach collection is designed to maintain a homogeneous security posture. For example, `/medicines` is for inventory management (primarily by Pharmacists) and `/patients` holds all patient demographic data (accessible by various staff roles). This simplifies security rules as all documents within a collection typically share similar access requirements.\n\nQuery Ability Patterns (QAPs) are supported by ensuring that relevant foreign key IDs (like `patientId`, `doctorId`, `labTechnicianId`) are present as fields within the documents. This allows authorized users to perform efficient `list` operations with server-side filters. For example, a doctor can list their appointments using `db.collection('appointments').where('doctorId', '==', currentUser.uid)`. The security rules would then verify that `request.auth.uid` matches the `doctorId` in the query's filter, or that the user has a global role permitting broader access (via the `exists` checks on role collections).\n\n**Path-Based Ownership:** For truly private user-specific data, such as notifications, a subcollection `/users/{userId}/notifications/{notificationId}` is used. This structure inherently enforces that only the authenticated user matching `{userId}` in the path can access their notifications, providing clear and robust security rules for private data.\n\n**Data Clarity and Predictability:** The structure utilizes consistent naming conventions (e.g., `userId`, `patientId`), explicit `status` fields, and avoids dynamic keys, contributing to a predictable schema and easier debugging."
+  }
+}

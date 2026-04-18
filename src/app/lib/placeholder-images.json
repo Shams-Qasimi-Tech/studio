@@ -1,0 +1,35 @@
+
+{
+  "placeholderImages": [
+    {
+      "id": "hero-hospital",
+      "description": "Modern hospital building exterior",
+      "imageUrl": "https://picsum.photos/seed/hosp1/1200/800",
+      "imageHint": "hospital building"
+    },
+    {
+      "id": "doctor-profile",
+      "description": "Professional medical doctor",
+      "imageUrl": "https://picsum.photos/seed/doc1/400/400",
+      "imageHint": "doctor professional"
+    },
+    {
+      "id": "patient-avatar",
+      "description": "Patient avatar",
+      "imageUrl": "https://picsum.photos/seed/pat1/200/200",
+      "imageHint": "person avatar"
+    },
+    {
+      "id": "pharmacy-inventory",
+      "description": "Pharmacy medicine shelves",
+      "imageUrl": "https://picsum.photos/seed/pharm1/800/600",
+      "imageHint": "pharmacy medicine"
+    },
+    {
+      "id": "lab-tech",
+      "description": "Laboratory equipment",
+      "imageUrl": "https://picsum.photos/seed/lab1/800/600",
+      "imageHint": "laboratory medical"
+    }
+  ]
+}

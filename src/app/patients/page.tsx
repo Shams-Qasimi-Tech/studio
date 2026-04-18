@@ -52,8 +52,14 @@ import { useFirebase, useCollection, useMemoFirebase, addDocumentNonBlocking } f
 import { collection, serverTimestamp } from 'firebase/firestore';
 
 export default function PatientsPage() {
-  const { firestore } = useFirebase();
-  const patientsRef = useMemoFirebase(() => collection(firestore, 'patients'), [firestore]);
+  const { firestore, user } = useFirebase();
+  
+  // Guard query with user auth
+  const patientsRef = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return collection(firestore, 'patients');
+  }, [firestore, user]);
+
   const { data: patients, isLoading } = useCollection(patientsRef);
   
   const [searchTerm, setSearchTerm] = useState('');
@@ -61,7 +67,6 @@ export default function PatientsPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
 
-  // Form State
   const [formData, setFormData] = useState({
     name: '',
     age: '',
@@ -79,11 +84,12 @@ export default function PatientsPage() {
 
   const handleAddPatient = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!patientsRef) return;
     setIsSubmitting(true);
     
     const newPatientData = {
       fullName: formData.name,
-      dateOfBirth: new Date(new Date().getFullYear() - parseInt(formData.age), 0, 1).toISOString().split('T')[0], // Approximate
+      dateOfBirth: new Date(new Date().getFullYear() - parseInt(formData.age), 0, 1).toISOString().split('T')[0],
       gender: formData.gender,
       phoneNumber: formData.phone,
       address: formData.address || 'Not Provided',
@@ -122,7 +128,7 @@ export default function PatientsPage() {
   );
 
   return (
-    <DashboardShell user={{ name: "Reception Staff", role: "receptionist" }}>
+    <DashboardShell user={{ name: user?.email?.split('@')[0] || "Staff", role: "receptionist" }}>
       <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
           <div>

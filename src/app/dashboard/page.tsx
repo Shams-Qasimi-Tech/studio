@@ -58,22 +58,39 @@ const mockAppointments = [
 ];
 
 export default function Dashboard() {
-  const { firestore } = useFirebase();
-  const patientsRef = useMemoFirebase(() => collection(firestore, 'patients'), [firestore]);
-  const doctorsRef = useMemoFirebase(() => collection(firestore, 'doctors'), [firestore]);
+  const { firestore, user, isUserLoading } = useFirebase();
+
+  // Guard the query with the user instance to avoid permission errors before auth
+  const patientsRef = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return collection(firestore, 'patients');
+  }, [firestore, user]);
+
+  const doctorsRef = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return collection(firestore, 'doctors');
+  }, [firestore, user]);
   
   const { data: patients, isLoading: isLoadingPatients } = useCollection(patientsRef);
   const { data: doctors, isLoading: isLoadingDoctors } = useCollection(doctorsRef);
 
-  // Mock current user for demonstration
-  const currentUser = {
-    name: "Administrator",
-    role: "admin" as const,
-    avatar: "https://picsum.photos/seed/admin/100/100"
+  // Mock current user display info (in a real app, this comes from the user profile doc)
+  const displayUser = {
+    name: user?.displayName || user?.email?.split('@')[0] || "Staff User",
+    role: "admin" as const, // For demo purposes
+    avatar: `https://picsum.photos/seed/${user?.uid || 'admin'}/100/100`
   };
 
+  if (isUserLoading) {
+    return (
+      <div className="flex h-screen items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
   return (
-    <DashboardShell user={currentUser}>
+    <DashboardShell user={displayUser}>
       <div className="flex flex-col gap-8">
         {/* Welcome Section */}
         <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">

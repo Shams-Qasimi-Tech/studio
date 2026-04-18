@@ -47,8 +47,14 @@ import { useFirebase, useCollection, useMemoFirebase, addDocumentNonBlocking } f
 import { collection, serverTimestamp } from 'firebase/firestore';
 
 export default function DoctorsPage() {
-  const { firestore } = useFirebase();
-  const doctorsRef = useMemoFirebase(() => collection(firestore, 'doctors'), [firestore]);
+  const { firestore, user } = useFirebase();
+  
+  // Guard query with user auth
+  const doctorsRef = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return collection(firestore, 'doctors');
+  }, [firestore, user]);
+
   const { data: doctors, isLoading } = useCollection(doctorsRef);
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -70,6 +76,7 @@ export default function DoctorsPage() {
 
   const handleAddDoctor = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!doctorsRef) return;
     setIsSubmitting(true);
 
     const newDoctorData = {
@@ -106,7 +113,7 @@ export default function DoctorsPage() {
   );
 
   return (
-    <DashboardShell user={{ name: "Administrator", role: "admin" }}>
+    <DashboardShell user={{ name: user?.email?.split('@')[0] || "Admin", role: "admin" }}>
       <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
           <div>

@@ -9,30 +9,71 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { useRouter } from 'next/navigation';
+import { useAuth, useFirestore } from '@/firebase';
+import { signInAnonymously } from 'firebase/auth';
+import { doc, serverTimestamp } from 'firebase/firestore';
+import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 
 export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const router = useRouter();
+  const auth = useAuth();
+  const firestore = useFirestore();
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    // Simulate login
-    setTimeout(() => {
-      router.push('/dashboard');
-    }, 1000);
+    // For demo purposes, we'll just treat any email login as an admin
+    handleQuickLogin('admin');
   };
 
-  const handleQuickLogin = (role: string) => {
+  const handleQuickLogin = async (role: string) => {
     setLoading(true);
-    // In a real app, this would set the session/role
-    setTimeout(() => {
-      if (role === 'receptionist') {
-        router.push('/patients');
-      } else {
-        router.push('/dashboard');
-      }
-    }, 800);
+    try {
+      // Perform real Firebase Authentication
+      const userCredential = await signInAnonymously(auth);
+      const user = userCredential.user;
+
+      // Bootstrap the role for the demo user in Firestore so rules pass
+      const roleCollection = role === 'doctor' ? 'doctors' : `roles_${role}`;
+      const roleRef = doc(firestore, roleCollection, user.uid);
+      
+      const roleData = role === 'doctor' ? {
+        id: user.uid,
+        userId: user.uid,
+        fullName: "Demo Doctor",
+        specialization: "General Medicine",
+        contactNumber: "555-0199",
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      } : {
+        id: user.uid,
+        role: role,
+        createdAt: serverTimestamp(),
+      };
+
+      // Bootstrap the user profile
+      const userRef = doc(firestore, 'users', user.uid);
+      const userData = {
+        id: user.uid,
+        email: `${role}@healthsphere.demo`,
+        fullName: `Demo ${role.charAt(0).toUpperCase() + role.slice(1)}`,
+        role: role,
+        isActive: true,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+
+      // Use non-blocking updates for Firestore mutations
+      setDocumentNonBlocking(roleRef, roleData, { merge: true });
+      setDocumentNonBlocking(userRef, userData, { merge: true });
+
+      // Redirect to dashboard
+      router.push('/dashboard');
+    } catch (error) {
+      console.error("Login failed:", error);
+      setLoading(false);
+    }
   };
 
   return (
@@ -70,7 +111,7 @@ export default function LoginPage() {
                 <div className="flex items-center justify-between">
                   <Label htmlFor="password">Password</Label>
                   <Link 
-                    href="/forgot-password" 
+                    href="#" 
                     className="text-xs text-primary hover:underline font-medium"
                   >
                     Forgot password?

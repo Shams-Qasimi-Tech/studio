@@ -2,6 +2,7 @@
 "use client"
 
 import React from 'react';
+import Link from 'next/link';
 import { DashboardShell } from '@/components/layout/dashboard-shell';
 import { StatsCard } from '@/components/dashboard/stats-card';
 import { 
@@ -34,7 +35,7 @@ import {
   TableRow 
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
 const revenueData = [
   { name: 'Mon', revenue: 4500 },
@@ -71,8 +72,10 @@ export default function Dashboard() {
             <p className="text-muted-foreground">Overview of hospital operations for today, Oct 24, 2023.</p>
           </div>
           <div className="flex gap-2">
-            <Button className="bg-primary hover:bg-primary/90">
-              <Calendar className="mr-2 h-4 w-4" /> New Appointment
+            <Button className="bg-primary hover:bg-primary/90" asChild>
+              <Link href="/appointments">
+                <Calendar className="mr-2 h-4 w-4" /> New Appointment
+              </Link>
             </Button>
           </div>
         </div>
@@ -138,26 +141,32 @@ export default function Dashboard() {
               <CardDescription>Common tasks for your role.</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-3">
-              <Button variant="outline" className="justify-between">
-                <span className="flex items-center gap-3">
-                  <UserCheck className="h-5 w-5 text-primary" />
-                  Register New Patient
-                </span>
-                <ArrowRight className="h-4 w-4" />
+              <Button variant="outline" className="justify-between" asChild>
+                <Link href="/patients">
+                  <span className="flex items-center gap-3">
+                    <UserCheck className="h-5 w-5 text-primary" />
+                    Register New Patient
+                  </span>
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
               </Button>
-              <Button variant="outline" className="justify-between">
-                <span className="flex items-center gap-3">
-                  <Microscope className="h-5 w-5 text-primary" />
-                  View Lab Results
-                </span>
-                <ArrowRight className="h-4 w-4" />
+              <Button variant="outline" className="justify-between" asChild>
+                <Link href="/laboratory">
+                  <span className="flex items-center gap-3">
+                    <Microscope className="h-5 w-5 text-primary" />
+                    View Lab Results
+                  </span>
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
               </Button>
-              <Button variant="outline" className="justify-between">
-                <span className="flex items-center gap-3">
-                  <Pill className="h-5 w-5 text-primary" />
-                  Pharmacy Inventory
-                </span>
-                <ArrowRight className="h-4 w-4" />
+              <Button variant="outline" className="justify-between" asChild>
+                <Link href="/pharmacy">
+                  <span className="flex items-center gap-3">
+                    <Pill className="h-5 w-5 text-primary" />
+                    Pharmacy Inventory
+                  </span>
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
               </Button>
               <div className="mt-4 p-4 rounded-lg bg-primary/5 border border-primary/10">
                 <div className="flex items-center justify-between mb-2">
@@ -184,7 +193,9 @@ export default function Dashboard() {
               <CardTitle className="font-headline text-xl">Today's Appointments</CardTitle>
               <CardDescription>List of scheduled appointments for all doctors.</CardDescription>
             </div>
-            <Button variant="ghost" size="sm">View All</Button>
+            <Button variant="ghost" size="sm" asChild>
+              <Link href="/appointments">View All</Link>
+            </Button>
           </CardHeader>
           <CardContent>
             <Table>
@@ -216,7 +227,9 @@ export default function Dashboard() {
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right">
-                      <Button variant="ghost" size="sm">Details</Button>
+                      <Button variant="ghost" size="sm" asChild>
+                        <Link href="/appointments">Details</Link>
+                      </Button>
                     </TableCell>
                   </TableRow>
                 ))}

@@ -58,25 +58,65 @@ const initialPatientData = [
 ];
 
 export default function PatientsPage() {
+  const [patients, setPatients] = useState(initialPatientData);
   const [searchTerm, setSearchTerm] = useState('');
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
 
+  // Form State
+  const [formData, setFormData] = useState({
+    name: '',
+    age: '',
+    gender: 'female',
+    phone: '',
+    status: 'OPD'
+  });
+
+  const handleInputChange = (field: string, value: string) => {
+    setFormData(prev => ({ ...prev, [field]: value }));
+  };
+
   const handleAddPatient = (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
     
+    // Create new patient object
+    const newPatient = {
+      id: `PAT${String(patients.length + 1).padStart(3, '0')}`,
+      name: formData.name,
+      age: parseInt(formData.age) || 0,
+      gender: formData.gender.charAt(0).toUpperCase() + formData.gender.slice(1),
+      phone: formData.phone,
+      lastVisit: new Date().toISOString().split('T')[0],
+      status: formData.status
+    };
+
     // Simulate API call
     setTimeout(() => {
+      setPatients(prev => [newPatient, ...prev]);
       setIsSubmitting(false);
       setIsDialogOpen(false);
+      // Reset form
+      setFormData({
+        name: '',
+        age: '',
+        gender: 'female',
+        phone: '',
+        status: 'OPD'
+      });
       toast({
         title: "Patient Registered",
-        description: "The new patient record has been successfully created.",
+        description: `${newPatient.name} has been successfully added to the system.`,
       });
-    }, 1500);
+    }, 1200);
   };
+
+  const filteredPatients = patients.filter(patient => 
+    patient.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    patient.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    patient.phone.includes(searchTerm)
+  );
 
   return (
     <DashboardShell user={{ name: "Reception Staff", role: "receptionist" }}>
@@ -104,15 +144,34 @@ export default function PatientsPage() {
                 <div className="grid gap-4 py-4">
                   <div className="grid grid-cols-4 items-center gap-4">
                     <Label htmlFor="name" className="text-right">Full Name</Label>
-                    <Input id="name" placeholder="John Doe" className="col-span-3" required />
+                    <Input 
+                      id="name" 
+                      placeholder="John Doe" 
+                      className="col-span-3" 
+                      required 
+                      value={formData.name}
+                      onChange={(e) => handleInputChange('name', e.target.value)}
+                    />
                   </div>
                   <div className="grid grid-cols-4 items-center gap-4">
                     <Label htmlFor="age" className="text-right">Age</Label>
-                    <Input id="age" type="number" placeholder="30" className="col-span-3" required />
+                    <Input 
+                      id="age" 
+                      type="number" 
+                      placeholder="30" 
+                      className="col-span-3" 
+                      required 
+                      value={formData.age}
+                      onChange={(e) => handleInputChange('age', e.target.value)}
+                    />
                   </div>
                   <div className="grid grid-cols-4 items-center gap-4">
                     <Label htmlFor="gender" className="text-right">Gender</Label>
-                    <Select required>
+                    <Select 
+                      value={formData.gender} 
+                      onValueChange={(value) => handleInputChange('gender', value)}
+                      required
+                    >
                       <SelectTrigger className="col-span-3">
                         <SelectValue placeholder="Select gender" />
                       </SelectTrigger>
@@ -125,11 +184,21 @@ export default function PatientsPage() {
                   </div>
                   <div className="grid grid-cols-4 items-center gap-4">
                     <Label htmlFor="phone" className="text-right">Phone</Label>
-                    <Input id="phone" placeholder="555-0000" className="col-span-3" required />
+                    <Input 
+                      id="phone" 
+                      placeholder="555-0000" 
+                      className="col-span-3" 
+                      required 
+                      value={formData.phone}
+                      onChange={(e) => handleInputChange('phone', e.target.value)}
+                    />
                   </div>
                   <div className="grid grid-cols-4 items-center gap-4">
                     <Label htmlFor="status" className="text-right">Initial Status</Label>
-                    <Select defaultValue="OPD">
+                    <Select 
+                      value={formData.status} 
+                      onValueChange={(value) => handleInputChange('status', value)}
+                    >
                       <SelectTrigger className="col-span-3">
                         <SelectValue placeholder="Select status" />
                       </SelectTrigger>
@@ -190,42 +259,50 @@ export default function PatientsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {patientData.map((patient) => (
-                <TableRow key={patient.id}>
-                  <TableCell className="font-mono text-xs font-semibold">{patient.id}</TableCell>
-                  <TableCell className="font-medium">{patient.name}</TableCell>
-                  <TableCell>{patient.age} / {patient.gender}</TableCell>
-                  <TableCell>{patient.phone}</TableCell>
-                  <TableCell>{patient.lastVisit}</TableCell>
-                  <TableCell>
-                    <Badge 
-                      variant={patient.status === 'IPD' ? 'destructive' : patient.status === 'OPD' ? 'default' : 'outline'}
-                    >
-                      {patient.status}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon">
-                          <MoreHorizontal className="h-4 w-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem>
-                          <Eye className="mr-2 h-4 w-4" /> View Profile
-                        </DropdownMenuItem>
-                        <DropdownMenuItem>
-                          <Edit className="mr-2 h-4 w-4" /> Edit Details
-                        </DropdownMenuItem>
-                        <DropdownMenuItem>
-                          <Plus className="mr-2 h-4 w-4" /> New Admission
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+              {filteredPatients.length > 0 ? (
+                filteredPatients.map((patient) => (
+                  <TableRow key={patient.id}>
+                    <TableCell className="font-mono text-xs font-semibold">{patient.id}</TableCell>
+                    <TableCell className="font-medium">{patient.name}</TableCell>
+                    <TableCell>{patient.age} / {patient.gender}</TableCell>
+                    <TableCell>{patient.phone}</TableCell>
+                    <TableCell>{patient.lastVisit}</TableCell>
+                    <TableCell>
+                      <Badge 
+                        variant={patient.status === 'IPD' ? 'destructive' : patient.status === 'OPD' ? 'default' : 'outline'}
+                      >
+                        {patient.status}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon">
+                            <MoreHorizontal className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem>
+                            <Eye className="mr-2 h-4 w-4" /> View Profile
+                          </DropdownMenuItem>
+                          <DropdownMenuItem>
+                            <Edit className="mr-2 h-4 w-4" /> Edit Details
+                          </DropdownMenuItem>
+                          <DropdownMenuItem>
+                            <Plus className="mr-2 h-4 w-4" /> New Admission
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </TableRow>
+                ))
+              ) : (
+                <TableRow>
+                  <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
+                    No patients found matching your search.
                   </TableCell>
                 </TableRow>
-              ))}
+              )}
             </TableBody>
           </Table>
         </div>
@@ -233,5 +310,3 @@ export default function PatientsPage() {
     </DashboardShell>
   );
 }
-
-const patientData = initialPatientData;

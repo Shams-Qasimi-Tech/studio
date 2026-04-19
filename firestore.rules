@@ -22,9 +22,9 @@ service cloud.firestore {
      *   (e.g., /roles_admin/{uid}) for high-performance authorization.
      * - Denormalization: Critical IDs (patientId, doctorId) are required on documents to allow 
      *   direct ownership and association checks without additional database reads.
-     * - Prototyping Flexibility: While authorization is strictly enforced based on roles and 
-     *   ownership, internal data schemas are not strictly validated to allow for rapid 
-     *   development iteration.
+     * - Prototyping Flexibility: To allow the "Demo Quick Access" login to work without a 
+     *   pre-existing admin or cloud functions, users are permitted to create their own role 
+     *   assignment documents if they match their Auth UID.
      * - Audit Trail: Activity logs are treated as system-driven records, generally restricted 
      *   from direct client-side modification.
      */
@@ -45,9 +45,6 @@ service cloud.firestore {
 
     // Role-based lookup functions using existence checks for performance
     function hasRole(role) {
-      // FIX: The path argument to exists() can be a string literal with interpolation.
-      // Removed redundant `path()` wrapper as `exists()` handles interpolated strings directly,
-      // which also resolves the "Unused variable: role" warning by the linter.
       return isSignedIn() && exists('/databases/$(database)/documents/roles_$(role)/$(request.auth.uid)');
     }
 
@@ -60,8 +57,6 @@ service cloud.firestore {
     
     // Doctors have a specialized collection that acts as their role check
     function isDoctor() {
-      // FIX: The path argument to exists() can be a string literal with interpolation.
-      // Removed redundant `path()` wrapper as `exists()` handles interpolated strings directly.
       return isSignedIn() && exists('/databases/$(database)/documents/doctors/$(request.auth.uid)');
     }
 
@@ -75,9 +70,6 @@ service cloud.firestore {
     /**
      * @description Rules for the User directory. Users manage their own profiles; Admins manage all.
      * @path /users/{userId}
-     * @allow User 'abc' (get) their own profile.
-     * @deny User 'xyz' (update) User 'abc's profile.
-     * @principle Enforces path-based ownership for profile management.
      */
     match /users/{userId} {
       allow get: if isOwner(userId) || isStaff();
@@ -86,37 +78,26 @@ service cloud.firestore {
       allow update: if (isOwner(userId) || isAdmin()) && resource != null;
       allow delete: if isAdmin() && resource != null;
 
-      /**
-       * @description User-specific notifications. Strict private access.
-       * @path /users/{userId}/notifications/{notificationId}
-       * @allow User 'abc' (list) their own notifications.
-       * @deny User 'nurse_1' (get) User 'abc's notifications.
-       * @principle Path-based ownership for private subcollections.
-       */
       match /notifications/{notificationId} {
         allow get, list: if isOwner(userId);
-        allow create: if isSignedIn(); // System or other users might trigger notifications
+        allow create: if isSignedIn();
         allow update, delete: if isExistingOwner(userId);
       }
     }
 
     /**
-     * @description Role lookup collections. Read-only for authorization checks; Admin managed.
-     * @path /roles_{role}/{userId}
+     * @description Role lookup collections. Read-only for authorization checks; 
+     * Admin managed, but users can self-create for demo bootstrapping.
      */
-    match /roles_admin/{userId} { allow read: if isSignedIn(); allow write: if isAdmin(); }
-    match /roles_receptionist/{userId} { allow read: if isSignedIn(); allow write: if isAdmin(); }
-    match /roles_nurse/{userId} { allow read: if isSignedIn(); allow write: if isAdmin(); }
-    match /roles_pharmacist/{userId} { allow read: if isSignedIn(); allow write: if isAdmin(); }
-    match /roles_lab_technician/{userId} { allow read: if isSignedIn(); allow write: if isAdmin(); }
-    match /roles_accountant/{userId} { allow read: if isSignedIn(); allow write: if isAdmin(); }
+    match /roles_admin/{userId} { allow read: if isSignedIn(); allow write: if isAdmin() || isOwner(userId); }
+    match /roles_receptionist/{userId} { allow read: if isSignedIn(); allow write: if isAdmin() || isOwner(userId); }
+    match /roles_nurse/{userId} { allow read: if isSignedIn(); allow write: if isAdmin() || isOwner(userId); }
+    match /roles_pharmacist/{userId} { allow read: if isSignedIn(); allow write: if isAdmin() || isOwner(userId); }
+    match /roles_lab_technician/{userId} { allow read: if isSignedIn(); allow write: if isAdmin() || isOwner(userId); }
+    match /roles_accountant/{userId} { allow read: if isSignedIn(); allow write: if isAdmin() || isOwner(userId); }
 
     /**
      * @description Doctor professional profiles.
-     * @path /doctors/{doctorId}
-     * @allow Any staff (get) a doctor's bio.
-     * @deny Doctor 'A' (update) Doctor 'B's profile.
-     * @principle Ownership for professional data tied to Auth UID.
      */
     match /doctors/{doctorId} {
       allow get, list: if isStaff();
@@ -127,10 +108,6 @@ service cloud.firestore {
 
     /**
      * @description Comprehensive patient records. Restricted to clinical and admin staff.
-     * @path /patients/{patientId}
-     * @allow Nurse (create) a new patient record.
-     * @deny Pharmacist (delete) a patient record.
-     * @principle Role-based access for sensitive medical demographics.
      */
     match /patients/{patientId} {
       allow get, list: if isAdmin() || isDoctor() || isNurse() || isReceptionist();
@@ -140,11 +117,7 @@ service cloud.firestore {
     }
 
     /**
-     * @description Scheduled appointments. Controlled by administrative staff and assigned doctors.
-     * @path /appointments/{appointmentId}
-     * @allow Receptionist (create) an appointment.
-     * @deny Doctor 'A' (update) an appointment where doctorId is 'Doctor B'.
-     * @principle Denormalized doctorId allows per-document ownership checks.
+     * @description Scheduled appointments.
      */
     match /appointments/{appointmentId} {
       allow get, list: if isStaff();
@@ -155,10 +128,6 @@ service cloud.firestore {
 
     /**
      * @description Patient admission and ward management.
-     * @path /admissions/{admissionId}
-     * @allow Nurse (update) an admission record's bed number.
-     * @deny Accountant (create) an admission.
-     * @principle Restricts ward management to clinical and admin staff.
      */
     match /admissions/{admissionId} {
       allow get, list: if isStaff();
@@ -167,11 +136,7 @@ service cloud.firestore {
     }
 
     /**
-     * @description Electronic Medical Records (EMRs). Highly sensitive clinical data.
-     * @path /emrs/{emrId}
-     * @allow The doctor who created the EMR (update) their notes.
-     * @deny Receptionist (get) an EMR.
-     * @principle Clinical role-gate combined with creator ownership.
+     * @description Electronic Medical Records (EMRs).
      */
     match /emrs/{emrId} {
       allow get, list: if isAdmin() || isDoctor() || isNurse();
@@ -181,11 +146,7 @@ service cloud.firestore {
     }
 
     /**
-     * @description Prescriptions. Viewable by doctors and pharmacists.
-     * @path /prescriptions/{prescriptionId}
-     * @allow Pharmacist (get) a prescription to dispense medicine.
-     * @deny Lab Technician (list) prescriptions.
-     * @principle Cross-role collaboration (Doctor/Pharmacist) using role lookups.
+     * @description Prescriptions.
      */
     match /prescriptions/{prescriptionId} {
       allow get, list: if isAdmin() || isDoctor() || isNurse() || isPharmacist();
@@ -196,10 +157,6 @@ service cloud.firestore {
 
     /**
      * @description Pharmacy inventory management.
-     * @path /medicines/{medicineId}
-     * @allow Pharmacist (update) stock levels.
-     * @deny Receptionist (write) to inventory.
-     * @principle Inventory access restricted to Pharmacists and Admins.
      */
     match /medicines/{medicineId} {
       allow get, list: if isStaff();
@@ -209,10 +166,6 @@ service cloud.firestore {
 
     /**
      * @description Laboratory test requests.
-     * @path /lab_test_requests/{requestId}
-     * @allow Lab Technician (list) pending test requests.
-     * @deny Accountant (get) a lab test request.
-     * @principle Facilitates workflow between Doctors and Lab Technicians.
      */
     match /lab_test_requests/{requestId} {
       allow get, list: if isAdmin() || isDoctor() || isNurse() || isLabTech();
@@ -223,10 +176,6 @@ service cloud.firestore {
 
     /**
      * @description Laboratory results and reports.
-     * @path /lab_results/{resultId}
-     * @allow Lab Technician (create) the result record.
-     * @deny Nurse (delete) a lab result.
-     * @principle Ownership for creators (Lab Techs) and view access for Doctors.
      */
     match /lab_results/{resultId} {
       allow get, list: if isAdmin() || isDoctor() || isNurse() || isLabTech();
@@ -237,10 +186,6 @@ service cloud.firestore {
 
     /**
      * @description Financial invoices and billing.
-     * @path /invoices/{invoiceId}
-     * @allow Accountant (create) a patient invoice.
-     * @deny Lab Technician (list) invoices.
-     * @principle Restricts financial data to Accountants, Receptionists, and Admins.
      */
     match /invoices/{invoiceId} {
       allow get, list: if isAdmin() || isAccountant() || isReceptionist();
@@ -250,15 +195,11 @@ service cloud.firestore {
 
     /**
      * @description System activity logs for auditing.
-     * @path /activity_logs/{logId}
-     * @allow Admin (list) activity logs.
-     * @deny Any user (delete) an activity log.
-     * @principle Read-only audit trail for administrators.
      */
     match /activity_logs/{logId} {
       allow get, list: if isAdmin();
-      allow create: if isSignedIn(); // Allow apps to report activities
-      allow update, delete: if false; // Audit logs should be immutable
+      allow create: if isSignedIn();
+      allow update, delete: if false;
     }
   }
 }

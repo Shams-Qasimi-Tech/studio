@@ -1,7 +1,7 @@
 
 "use client"
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { DashboardShell } from '@/components/layout/dashboard-shell';
 import { 
   Card, 
@@ -25,13 +25,14 @@ import {
   Globe,
   Clock
 } from 'lucide-react';
-import { useFirebase, useDoc, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
+import { useFirebase, useDoc, useMemoFirebase, setDocumentNonBlocking } from '@/firebase';
 import { doc, serverTimestamp } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 
 export default function SettingsPage() {
   const { firestore, user } = useFirebase();
   const { toast } = useToast();
+  const hasInitialized = useRef(false);
   
   const userDocRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -50,14 +51,16 @@ export default function SettingsPage() {
 
   const [isSaving, setIsSaving] = useState(false);
 
+  // Initialize form data only once when profile is loaded
   useEffect(() => {
-    if (userProfile) {
+    if (userProfile && !hasInitialized.current) {
       setFormData(prev => ({
         ...prev,
         fullName: userProfile.fullName || '',
         phoneNumber: userProfile.phoneNumber || '',
         address: userProfile.address || ''
       }));
+      hasInitialized.current = true;
     }
   }, [userProfile]);
 
@@ -66,7 +69,7 @@ export default function SettingsPage() {
   };
 
   const handleSaveProfile = () => {
-    if (!userDocRef) return;
+    if (!userDocRef || !user) return;
     setIsSaving(true);
 
     const updates = {
@@ -76,21 +79,23 @@ export default function SettingsPage() {
       updatedAt: serverTimestamp(),
     };
 
-    updateDocumentNonBlocking(userDocRef, updates);
+    // Use setDocumentNonBlocking with merge to ensure the write succeeds 
+    // even if the doc state is in flux
+    setDocumentNonBlocking(userDocRef, updates, { merge: true });
     
-    // Simulate a brief delay for UX
+    // Provide immediate visual feedback
     setTimeout(() => {
       setIsSaving(false);
       toast({
         title: "Settings Updated",
         description: "Your profile information has been saved successfully.",
       });
-    }, 500);
+    }, 800);
   };
 
   const displayUser = {
     name: userProfile?.fullName || user?.email?.split('@')[0] || "Staff User",
-    role: (user as any)?.role || "admin",
+    role: (userProfile?.role as any) || "admin",
     avatar: `https://picsum.photos/seed/${user?.uid}/100/100`
   };
 
@@ -127,7 +132,7 @@ export default function SettingsPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                {isLoading ? (
+                {isLoading && !hasInitialized.current ? (
                   <div className="flex items-center justify-center py-8">
                     <Loader2 className="h-8 w-8 animate-spin text-primary" />
                   </div>
@@ -144,7 +149,7 @@ export default function SettingsPage() {
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="email">Email Address</Label>
-                      <Input id="email" value={user?.email || ''} disabled className="bg-muted" />
+                      <Input id="email" value={user?.email || 'demo@healthsphere.demo'} disabled className="bg-muted" />
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="phone">Phone Number</Label>
@@ -172,7 +177,7 @@ export default function SettingsPage() {
                 )}
               </CardContent>
               <CardFooter className="border-t px-6 py-4">
-                <Button onClick={handleSaveProfile} disabled={isSaving || isLoading}>
+                <Button onClick={handleSaveProfile} disabled={isSaving || (isLoading && !hasInitialized.current)}>
                   {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
                   Save Profile Changes
                 </Button>

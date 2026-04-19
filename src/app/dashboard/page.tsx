@@ -40,8 +40,8 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { useFirebase, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy, limit } from 'firebase/firestore';
+import { useFirebase, useCollection, useDoc, useMemoFirebase } from '@/firebase';
+import { collection, query, orderBy, limit, doc } from 'firebase/firestore';
 
 const revenueData = [
   { name: 'Mon', revenue: 4500 },
@@ -56,6 +56,13 @@ const revenueData = [
 export default function Dashboard() {
   const { firestore, user, isUserLoading } = useFirebase();
   const [activitySearch, setActivitySearch] = useState('');
+
+  // Fetch full user profile for display and role verification
+  const userProfileRef = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return doc(firestore, 'users', user.uid);
+  }, [firestore, user]);
+  const { data: userProfile } = useDoc(userProfileRef);
 
   // Guard the queries with the user instance
   const patientsRef = useMemoFirebase(() => {
@@ -90,8 +97,8 @@ export default function Dashboard() {
 
   // Mock current user display info
   const displayUser = {
-    name: user?.displayName || user?.email?.split('@')[0] || "Staff User",
-    role: (user as any)?.role || "admin",
+    name: userProfile?.fullName || user?.displayName || user?.email?.split('@')[0] || "Staff User",
+    role: (userProfile?.role as any) || "admin",
     avatar: `https://picsum.photos/seed/${user?.uid || 'admin'}/100/100`
   };
 

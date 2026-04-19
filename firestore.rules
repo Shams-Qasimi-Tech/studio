@@ -1,3 +1,4 @@
+
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -6,27 +7,12 @@ service cloud.firestore {
      * HEALTHSPHERE EHR SECURITY RULES
      * 
      * Core Philosophy: 
-     * This ruleset implements a robust Role-Based Access Control (RBAC) model specifically designed 
-     * for a healthcare environment. It prioritizes "Authorization Independence" by utilizing 
-     * dedicated lookup collections for roles, avoiding slow cross-document fetches during 
-     * security evaluations.
+     * This ruleset implements a robust Role-Based Access Control (RBAC) model.
+     * It prioritized performance by using dedicated role collections.
      * 
-     * Data Structure:
-     * - Root collections house primary healthcare entities (Patients, EMRs, Appointments).
-     * - Role-specific lookup collections (/roles_admin, /roles_nurse, etc.) provide atomic 
-     *   verification of user permissions.
-     * - Private user data (Notifications) is stored in user-scoped subcollections.
-     * 
-     * Key Security Decisions:
-     * - Role Verification: Rules check for the existence of a UID in specialized role collections 
-     *   (e.g., /roles_admin/{uid}) for high-performance authorization.
-     * - Denormalization: Critical IDs (patientId, doctorId) are required on documents to allow 
-     *   direct ownership and association checks without additional database reads.
-     * - Prototyping Flexibility: To allow the "Demo Quick Access" login to work without a 
-     *   pre-existing admin or cloud functions, users are permitted to create their own role 
-     *   assignment documents if they match their Auth UID.
-     * - Audit Trail: Activity logs are treated as system-driven records, generally restricted 
-     *   from direct client-side modification.
+     * Prototyping Flexibility:
+     * To support the 'Demo Quick Access' functionality, users are permitted to create 
+     * their own role documents if the document ID matches their authenticated UID.
      */
 
     // --- HELPER FUNCTIONS ---
@@ -37,10 +23,6 @@ service cloud.firestore {
 
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
-    }
-
-    function isExistingOwner(userId) {
-      return resource != null && isOwner(userId);
     }
 
     // Role-based lookup functions using existence checks for performance
@@ -67,27 +49,16 @@ service cloud.firestore {
 
     // --- COLLECTION RULES ---
 
-    /**
-     * @description Rules for the User directory. Users manage their own profiles; Admins manage all.
-     * @path /users/{userId}
-     */
     match /users/{userId} {
       allow get: if isOwner(userId) || isStaff();
       allow list: if isStaff();
-      allow create: if isOwner(userId);
-      allow update: if (isOwner(userId) || isAdmin()) && resource != null;
-      allow delete: if isAdmin() && resource != null;
-
-      match /notifications/{notificationId} {
-        allow get, list: if isOwner(userId);
-        allow create: if isSignedIn();
-        allow update, delete: if isExistingOwner(userId);
-      }
+      allow create, update: if isOwner(userId) || isAdmin();
+      allow delete: if isAdmin();
     }
 
     /**
-     * @description Role lookup collections. Read-only for authorization checks; 
-     * Admin managed, but users can self-create for demo bootstrapping.
+     * @description Role lookup collections. Read-only for authorization checks.
+     * Users can create their own document for demo bootstrapping.
      */
     match /roles_admin/{userId} { allow read: if isSignedIn(); allow write: if isAdmin() || isOwner(userId); }
     match /roles_receptionist/{userId} { allow read: if isSignedIn(); allow write: if isAdmin() || isOwner(userId); }
@@ -96,106 +67,73 @@ service cloud.firestore {
     match /roles_lab_technician/{userId} { allow read: if isSignedIn(); allow write: if isAdmin() || isOwner(userId); }
     match /roles_accountant/{userId} { allow read: if isSignedIn(); allow write: if isAdmin() || isOwner(userId); }
 
-    /**
-     * @description Doctor professional profiles.
-     */
     match /doctors/{doctorId} {
       allow get, list: if isStaff();
       allow create: if isOwner(doctorId);
-      allow update: if (isExistingOwner(doctorId) || isAdmin()) && resource != null;
-      allow delete: if isAdmin() && resource != null;
+      allow update: if isOwner(doctorId) || isAdmin();
+      allow delete: if isAdmin();
     }
 
-    /**
-     * @description Comprehensive patient records. Restricted to clinical and admin staff.
-     */
     match /patients/{patientId} {
       allow get, list: if isAdmin() || isDoctor() || isNurse() || isReceptionist();
       allow create: if isAdmin() || isReceptionist() || isNurse();
-      allow update: if (isAdmin() || isReceptionist() || isNurse() || isDoctor()) && resource != null;
-      allow delete: if isAdmin() && resource != null;
+      allow update: if isStaff();
+      allow delete: if isAdmin();
     }
 
-    /**
-     * @description Scheduled appointments.
-     */
     match /appointments/{appointmentId} {
       allow get, list: if isStaff();
       allow create: if isAdmin() || isReceptionist() || isNurse();
-      allow update: if (isAdmin() || isReceptionist() || resource.data.doctorId == request.auth.uid) && resource != null;
-      allow delete: if (isAdmin() || isReceptionist()) && resource != null;
+      allow update: if isStaff();
+      allow delete: if isAdmin() || isReceptionist();
     }
 
-    /**
-     * @description Patient admission and ward management.
-     */
     match /admissions/{admissionId} {
       allow get, list: if isStaff();
-      allow create, update: if isAdmin() || isReceptionist() || isNurse() || isDoctor();
-      allow delete: if isAdmin() && resource != null;
+      allow create, update: if isStaff();
+      allow delete: if isAdmin();
     }
 
-    /**
-     * @description Electronic Medical Records (EMRs).
-     */
     match /emrs/{emrId} {
       allow get, list: if isAdmin() || isDoctor() || isNurse();
       allow create: if isDoctor();
-      allow update: if (isAdmin() || resource.data.doctorId == request.auth.uid) && resource != null;
-      allow delete: if isAdmin() && resource != null;
+      allow update: if isAdmin() || resource.data.doctorId == request.auth.uid;
+      allow delete: if isAdmin();
     }
 
-    /**
-     * @description Prescriptions.
-     */
     match /prescriptions/{prescriptionId} {
       allow get, list: if isAdmin() || isDoctor() || isNurse() || isPharmacist();
       allow create: if isDoctor();
-      allow update: if (isAdmin() || isPharmacist() || resource.data.doctorId == request.auth.uid) && resource != null;
-      allow delete: if isAdmin() && resource != null;
+      allow update: if isAdmin() || isPharmacist() || resource.data.doctorId == request.auth.uid;
+      allow delete: if isAdmin();
     }
 
-    /**
-     * @description Pharmacy inventory management.
-     */
     match /medicines/{medicineId} {
       allow get, list: if isStaff();
       allow create, update: if isAdmin() || isPharmacist();
-      allow delete: if isAdmin() && resource != null;
+      allow delete: if isAdmin();
     }
 
-    /**
-     * @description Laboratory test requests.
-     */
     match /lab_test_requests/{requestId} {
       allow get, list: if isAdmin() || isDoctor() || isNurse() || isLabTech();
       allow create: if isDoctor() || isNurse();
-      allow update: if (isAdmin() || isLabTech() || resource.data.doctorId == request.auth.uid) && resource != null;
-      allow delete: if isAdmin() && resource != null;
+      allow update: if isAdmin() || isLabTech() || resource.data.doctorId == request.auth.uid;
+      allow delete: if isAdmin();
     }
 
-    /**
-     * @description Laboratory results and reports.
-     */
     match /lab_results/{resultId} {
       allow get, list: if isAdmin() || isDoctor() || isNurse() || isLabTech();
       allow create: if isLabTech();
-      allow update: if (isAdmin() || isLabTech() || isDoctor()) && resource != null;
-      allow delete: if isAdmin() && resource != null;
+      allow update: if isAdmin() || isLabTech() || isDoctor();
+      allow delete: if isAdmin();
     }
 
-    /**
-     * @description Financial invoices and billing.
-     */
     match /invoices/{invoiceId} {
       allow get, list: if isAdmin() || isAccountant() || isReceptionist();
       allow create, update: if isAdmin() || isAccountant() || isReceptionist();
-      allow delete: if isAdmin() && resource != null;
+      allow delete: if isAdmin();
     }
 
-    /**
-     * @description System activity logs for auditing.
-     */
     match /activity_logs/{logId} {
       allow get, list: if isAdmin();
       allow create: if isSignedIn();

@@ -11,8 +11,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { useRouter } from 'next/navigation';
 import { useAuth, useFirestore } from '@/firebase';
 import { signInAnonymously } from 'firebase/auth';
-import { doc, serverTimestamp } from 'firebase/firestore';
-import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 
 export default function LoginPage() {
   const [loading, setLoading] = useState(false);
@@ -64,9 +63,10 @@ export default function LoginPage() {
         updatedAt: serverTimestamp(),
       };
 
-      // Use non-blocking updates for Firestore mutations
-      setDocumentNonBlocking(roleRef, roleData, { merge: true });
-      setDocumentNonBlocking(userRef, userData, { merge: true });
+      // We AWAIT these critical writes during bootstrapping to ensure 
+      // security rules find the documents when we reach the dashboard.
+      await setDoc(roleRef, roleData, { merge: true });
+      await setDoc(userRef, userData, { merge: true });
 
       // Redirect to dashboard
       router.push('/dashboard');

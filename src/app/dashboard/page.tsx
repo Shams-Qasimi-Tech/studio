@@ -16,7 +16,8 @@ import {
   Microscope,
   Pill,
   Bed,
-  Loader2
+  Loader2,
+  CalendarCheck
 } from 'lucide-react';
 import { 
   Card, 
@@ -38,7 +39,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { useFirebase, useCollection, useMemoFirebase } from '@/firebase';
-import { collection } from 'firebase/firestore';
+import { collection, query, orderBy, limit } from 'firebase/firestore';
 
 const revenueData = [
   { name: 'Mon', revenue: 4500 },
@@ -50,17 +51,10 @@ const revenueData = [
   { name: 'Sun', revenue: 2500 },
 ];
 
-const mockAppointments = [
-  { id: '1', patient: 'Sarah Johnson', doctor: 'Dr. Michael Chen', time: '09:00 AM', status: 'Confirmed', type: 'Checkup' },
-  { id: '2', patient: 'Robert Wilson', doctor: 'Dr. Sarah Smith', time: '10:30 AM', status: 'Pending', type: 'Consultation' },
-  { id: '3', patient: 'Emma Davis', doctor: 'Dr. Michael Chen', time: '11:15 AM', status: 'Confirmed', type: 'Lab Test' },
-  { id: '4', patient: 'James Miller', doctor: 'Dr. Linda Brown', time: '02:00 PM', status: 'Completed', type: 'Emergency' },
-];
-
 export default function Dashboard() {
   const { firestore, user, isUserLoading } = useFirebase();
 
-  // Guard the query with the user instance to avoid permission errors before auth
+  // Guard the queries with the user instance
   const patientsRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return collection(firestore, 'patients');
@@ -70,14 +64,25 @@ export default function Dashboard() {
     if (!firestore || !user) return null;
     return collection(firestore, 'doctors');
   }, [firestore, user]);
+
+  const appointmentsRef = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return collection(firestore, 'appointments');
+  }, [firestore, user]);
+
+  const recentAppointmentsQuery = useMemoFirebase(() => {
+    if (!appointmentsRef) return null;
+    return query(appointmentsRef, orderBy('createdAt', 'desc'), limit(5));
+  }, [appointmentsRef]);
   
   const { data: patients, isLoading: isLoadingPatients } = useCollection(patientsRef);
   const { data: doctors, isLoading: isLoadingDoctors } = useCollection(doctorsRef);
+  const { data: appointments, isLoading: isLoadingAppointments } = useCollection(recentAppointmentsQuery);
 
-  // Mock current user display info (in a real app, this comes from the user profile doc)
+  // Mock current user display info
   const displayUser = {
     name: user?.displayName || user?.email?.split('@')[0] || "Staff User",
-    role: "admin" as const, // For demo purposes
+    role: (user as any)?.role || "admin",
     avatar: `https://picsum.photos/seed/${user?.uid || 'admin'}/100/100`
   };
 
@@ -96,12 +101,12 @@ export default function Dashboard() {
         <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
           <div>
             <h1 className="text-3xl font-bold tracking-tight font-headline">Hospital Dashboard</h1>
-            <p className="text-muted-foreground">Real-time overview powered by Firestore.</p>
+            <p className="text-muted-foreground">Real-time overview of medical operations.</p>
           </div>
           <div className="flex gap-2">
             <Button className="bg-primary hover:bg-primary/90" asChild>
               <Link href="/appointments">
-                <Calendar className="mr-2 h-4 w-4" /> New Appointment
+                <Calendar className="mr-2 h-4 w-4" /> Book Appointment
               </Link>
             </Button>
           </div>
@@ -122,10 +127,10 @@ export default function Dashboard() {
             description="Medical staff count"
           />
           <StatsCard 
-            title="Admitted" 
-            value="18" 
-            icon={Bed} 
-            description="IPD Patients currently"
+            title="Appointments" 
+            value={isLoadingAppointments ? "..." : (appointments?.length || 0)} 
+            icon={CalendarCheck} 
+            description="Total scheduled visits"
           />
           <StatsCard 
             title="Today's Revenue" 
@@ -216,8 +221,8 @@ export default function Dashboard() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <div>
-              <CardTitle className="font-headline text-xl">Today's Appointments</CardTitle>
-              <CardDescription>List of scheduled appointments for all doctors.</CardDescription>
+              <CardTitle className="font-headline text-xl">Recent Activity</CardTitle>
+              <CardDescription>Newly created appointments across the hospital.</CardDescription>
             </div>
             <Button variant="ghost" size="sm" asChild>
               <Link href="/appointments">View All</Link>
@@ -236,29 +241,47 @@ export default function Dashboard() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {mockAppointments.map((appt) => (
-                  <TableRow key={appt.id}>
-                    <TableCell className="font-medium">{appt.patient}</TableCell>
-                    <TableCell>{appt.doctor}</TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-2">
-                        <Clock className="h-4 w-4 text-muted-foreground" />
-                        {appt.time}
-                      </div>
-                    </TableCell>
-                    <TableCell>{appt.type}</TableCell>
-                    <TableCell>
-                      <Badge variant={appt.status === 'Confirmed' ? 'default' : appt.status === 'Pending' ? 'secondary' : 'outline'}>
-                        {appt.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button variant="ghost" size="sm" asChild>
-                        <Link href="/appointments">Details</Link>
-                      </Button>
+                {isLoadingAppointments ? (
+                  <TableRow>
+                    <TableCell colSpan={6} className="h-24 text-center">
+                      <Loader2 className="h-6 w-6 animate-spin mx-auto text-primary" />
                     </TableCell>
                   </TableRow>
-                ))}
+                ) : (appointments || []).length > 0 ? (
+                  appointments!.map((appt) => (
+                    <TableRow key={appt.id}>
+                      <TableCell className="font-medium">{appt.patientName}</TableCell>
+                      <TableCell>{appt.doctorName}</TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <Clock className="h-4 w-4 text-muted-foreground" />
+                          {appt.appointmentDateTime ? new Date(appt.appointmentDateTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'N/A'}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className="text-[10px] font-normal">
+                          {appt.type || 'Checkup'}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={appt.status === 'Confirmed' ? 'default' : appt.status === 'Pending' ? 'secondary' : 'outline'}>
+                          {appt.status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button variant="ghost" size="sm" asChild>
+                          <Link href="/appointments">Details</Link>
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                ) : (
+                  <TableRow>
+                    <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">
+                      No recent appointments found.
+                    </TableCell>
+                  </TableRow>
+                )}
               </TableBody>
             </Table>
           </CardContent>

@@ -9,10 +9,6 @@ service cloud.firestore {
      * Core Philosophy: 
      * This ruleset implements a robust Role-Based Access Control (RBAC) model.
      * It prioritized performance by using dedicated role collections.
-     * 
-     * Prototyping Flexibility:
-     * To support the 'Demo Quick Access' functionality, users are permitted to create 
-     * their own role documents if the document ID matches their authenticated UID.
      */
 
     // --- HELPER FUNCTIONS ---
@@ -26,20 +22,20 @@ service cloud.firestore {
     }
 
     // Role-based lookup functions using existence checks for performance
-    function hasRole(role) {
-      return isSignedIn() && exists('/databases/$(database)/documents/roles_$(role)/$(request.auth.uid)');
+    function hasRole(roleCollection) {
+      return isSignedIn() && exists('/databases/$(database)/documents/' + roleCollection + '/' + request.auth.uid);
     }
 
-    function isAdmin() { return hasRole('admin'); }
-    function isReceptionist() { return hasRole('receptionist'); }
-    function isNurse() { return hasRole('nurse'); }
-    function isPharmacist() { return hasRole('pharmacist'); }
-    function isLabTech() { return hasRole('lab_technician'); }
-    function isAccountant() { return hasRole('accountant'); }
+    function isAdmin() { return hasRole('roles_admin'); }
+    function isReceptionist() { return hasRole('roles_receptionist'); }
+    function isNurse() { return hasRole('roles_nurse'); }
+    function isPharmacist() { return hasRole('roles_pharmacist'); }
+    function isLabTech() { return hasRole('roles_lab_technician'); }
+    function isAccountant() { return hasRole('roles_accountant'); }
     
     // Doctors have a specialized collection that acts as their role check
     function isDoctor() {
-      return isSignedIn() && exists('/databases/$(database)/documents/doctors/$(request.auth.uid)');
+      return isSignedIn() && exists('/databases/$(database)/documents/doctors/' + request.auth.uid);
     }
 
     // Staff access helper (any clinical or administrative staff)
@@ -60,12 +56,12 @@ service cloud.firestore {
      * @description Role lookup collections. Read-only for authorization checks.
      * Users can create their own document for demo bootstrapping.
      */
-    match /roles_admin/{userId} { allow read: if isSignedIn(); allow write: if isAdmin() || isOwner(userId); }
-    match /roles_receptionist/{userId} { allow read: if isSignedIn(); allow write: if isAdmin() || isOwner(userId); }
-    match /roles_nurse/{userId} { allow read: if isSignedIn(); allow write: if isAdmin() || isOwner(userId); }
-    match /roles_pharmacist/{userId} { allow read: if isSignedIn(); allow write: if isAdmin() || isOwner(userId); }
-    match /roles_lab_technician/{userId} { allow read: if isSignedIn(); allow write: if isAdmin() || isOwner(userId); }
-    match /roles_accountant/{userId} { allow read: if isSignedIn(); allow write: if isAdmin() || isOwner(userId); }
+    match /roles_admin/{userId} { allow read: if isSignedIn(); allow write: if isOwner(userId) || isAdmin(); }
+    match /roles_receptionist/{userId} { allow read: if isSignedIn(); allow write: if isOwner(userId) || isAdmin(); }
+    match /roles_nurse/{userId} { allow read: if isSignedIn(); allow write: if isOwner(userId) || isAdmin(); }
+    match /roles_pharmacist/{userId} { allow read: if isSignedIn(); allow write: if isOwner(userId) || isAdmin(); }
+    match /roles_lab_technician/{userId} { allow read: if isSignedIn(); allow write: if isOwner(userId) || isAdmin(); }
+    match /roles_accountant/{userId} { allow read: if isSignedIn(); allow write: if isOwner(userId) || isAdmin(); }
 
     match /doctors/{doctorId} {
       allow get, list: if isStaff();
@@ -75,7 +71,7 @@ service cloud.firestore {
     }
 
     match /patients/{patientId} {
-      allow get, list: if isAdmin() || isDoctor() || isNurse() || isReceptionist();
+      allow get, list: if isStaff();
       allow create: if isAdmin() || isReceptionist() || isNurse();
       allow update: if isStaff();
       allow delete: if isAdmin();
@@ -138,6 +134,10 @@ service cloud.firestore {
       allow get, list: if isAdmin();
       allow create: if isSignedIn();
       allow update, delete: if false;
+    }
+
+    match /users/{userId}/notifications/{notificationId} {
+      allow read, write: if isOwner(userId);
     }
   }
 }

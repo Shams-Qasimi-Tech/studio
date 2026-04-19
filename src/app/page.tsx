@@ -34,7 +34,8 @@ export default function LoginPage() {
       const user = userCredential.user;
 
       // Bootstrap the role for the demo user in Firestore so rules pass
-      const roleCollection = role === 'doctor' ? 'doctors' : `roles_${role}`;
+      // Note: role IDs like 'lab-technician' are mapped to 'roles_lab_technician'
+      const roleCollection = role === 'doctor' ? 'doctors' : `roles_${role.replace('-', '_')}`;
       const roleRef = doc(firestore, roleCollection, user.uid);
       
       const roleData = role === 'doctor' ? {
@@ -56,7 +57,7 @@ export default function LoginPage() {
       const userData = {
         id: user.uid,
         email: `${role}@healthsphere.demo`,
-        fullName: `Demo ${role.charAt(0).toUpperCase() + role.slice(1)}`,
+        fullName: `Demo ${role.charAt(0).toUpperCase() + role.slice(1).replace('-', ' ')}`,
         role: role,
         isActive: true,
         createdAt: serverTimestamp(),

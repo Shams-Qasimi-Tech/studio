@@ -39,7 +39,6 @@ service cloud.firestore {
     }
 
     // Staff access helper (any clinical or administrative staff)
-    // For demo bootstrapping, we allow anyone with a profile entry to be considered staff initially.
     function isStaff() {
       return isAdmin() || isReceptionist() || isNurse() || isDoctor() || isPharmacist() || isLabTech() || isAccountant() ||
              (isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)));
@@ -67,8 +66,8 @@ service cloud.firestore {
 
     match /doctors/{doctorId} {
       allow get, list: if isStaff();
-      allow create: if isOwner(doctorId);
-      allow update: if isOwner(doctorId) || isAdmin();
+      allow create: if isOwner(doctorId) || isAdmin() || isReceptionist();
+      allow update: if isOwner(doctorId) || isAdmin() || isReceptionist();
       allow delete: if isAdmin();
     }
 

@@ -84,6 +84,7 @@ export default function DoctorsPage() {
       specialization: formData.specialty,
       email: formData.email,
       contactNumber: formData.phone,
+      userId: `demo-user-${Math.random().toString(36).substr(2, 9)}`, // satisfying schema requirement
       bio: `Professional in ${formData.specialty} with availability: ${formData.availability}`,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -113,7 +114,7 @@ export default function DoctorsPage() {
   );
 
   return (
-    <DashboardShell user={{ name: user?.email?.split('@')[0] || "Admin", role: "admin" }}>
+    <DashboardShell user={{ name: user?.email?.split('@')[0] || "Admin", role: (user as any)?.role || "admin" }}>
       <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
           <div>

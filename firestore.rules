@@ -53,8 +53,8 @@ service cloud.firestore {
     }
 
     /**
-     * @description Role lookup collections. Read-only for authorization checks.
-     * Users can create their own document for demo bootstrapping.
+     * @description Role lookup collections. 
+     * Allows isOwner(userId) write for demo bootstrapping purposes.
      */
     match /roles_admin/{userId} { allow read: if isSignedIn(); allow write: if isOwner(userId) || isAdmin(); }
     match /roles_receptionist/{userId} { allow read: if isSignedIn(); allow write: if isOwner(userId) || isAdmin(); }

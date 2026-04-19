@@ -34,16 +34,15 @@ export default function LoginPage() {
       const user = userCredential.user;
 
       // Bootstrap the role for the demo user in Firestore so rules pass
-      // Note: role IDs like 'lab-technician' are mapped to 'roles_lab_technician'
       const roleCollection = role === 'doctor' ? 'doctors' : `roles_${role.replace('-', '_')}`;
       const roleRef = doc(firestore, roleCollection, user.uid);
       
       const roleData = role === 'doctor' ? {
         id: user.uid,
         userId: user.uid,
-        fullName: "Demo Doctor",
-        specialization: "General Medicine",
-        contactNumber: "555-0199",
+        fullName: `Demo ${role.charAt(0).toUpperCase() + role.slice(1).replace('-', ' ')}`,
+        specialization: "General Practice",
+        contactNumber: "555-0100",
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       } : {
@@ -64,10 +63,12 @@ export default function LoginPage() {
         updatedAt: serverTimestamp(),
       };
 
-      // We AWAIT these critical writes during bootstrapping to ensure 
-      // security rules find the documents when we reach the dashboard.
-      await setDoc(roleRef, roleData, { merge: true });
-      await setDoc(userRef, userData, { merge: true });
+      // CRITICAL: We MUST await these writes before redirecting
+      // to ensure the security rules find the documents on the next page.
+      await Promise.all([
+        setDoc(roleRef, roleData, { merge: true }),
+        setDoc(userRef, userData, { merge: true })
+      ]);
 
       // Redirect to dashboard
       router.push('/dashboard');

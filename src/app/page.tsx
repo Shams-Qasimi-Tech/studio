@@ -65,10 +65,9 @@ export default function LoginPage() {
 
       // CRITICAL: We MUST await these writes before redirecting
       // to ensure the security rules find the documents on the next page.
-      await Promise.all([
-        setDoc(roleRef, roleData, { merge: true }),
-        setDoc(userRef, userData, { merge: true })
-      ]);
+      // This is essential to prevent "Missing or insufficient permissions" errors.
+      await setDoc(userRef, userData, { merge: true });
+      await setDoc(roleRef, roleData, { merge: true });
 
       // Redirect to dashboard
       router.push('/dashboard');

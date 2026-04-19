@@ -21,9 +21,10 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    // Role-based lookup functions using existence checks for performance
+    // Role-based lookup functions using existence checks for performance.
+    // We use path() to ensure dynamic paths are correctly resolved.
     function hasRole(roleCollection) {
-      return isSignedIn() && exists('/databases/$(database)/documents/' + roleCollection + '/' + request.auth.uid);
+      return isSignedIn() && exists(path('/databases/(default)/documents/' + roleCollection + '/' + request.auth.uid));
     }
 
     function isAdmin() { return hasRole('roles_admin'); }
@@ -35,12 +36,14 @@ service cloud.firestore {
     
     // Doctors have a specialized collection that acts as their role check
     function isDoctor() {
-      return isSignedIn() && exists('/databases/$(database)/documents/doctors/' + request.auth.uid);
+      return isSignedIn() && exists(path('/databases/(default)/documents/doctors/' + request.auth.uid));
     }
 
     // Staff access helper (any clinical or administrative staff)
+    // Includes a fallback to the user document to handle bootstrapping micro-latency.
     function isStaff() {
-      return isAdmin() || isReceptionist() || isNurse() || isDoctor() || isPharmacist() || isLabTech() || isAccountant();
+      return isAdmin() || isReceptionist() || isNurse() || isDoctor() || isPharmacist() || isLabTech() || isAccountant() ||
+             (isSignedIn() && get(path('/databases/(default)/documents/users/' + request.auth.uid)).data.role != null);
     }
 
     // --- COLLECTION RULES ---

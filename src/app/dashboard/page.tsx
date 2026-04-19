@@ -1,7 +1,7 @@
 
 "use client"
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { DashboardShell } from '@/components/layout/dashboard-shell';
 import { StatsCard } from '@/components/dashboard/stats-card';
@@ -17,7 +17,8 @@ import {
   Pill,
   Bed,
   Loader2,
-  CalendarCheck
+  CalendarCheck,
+  Search
 } from 'lucide-react';
 import { 
   Card, 
@@ -37,6 +38,7 @@ import {
   TableRow 
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { useFirebase, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, orderBy, limit } from 'firebase/firestore';
@@ -53,6 +55,7 @@ const revenueData = [
 
 export default function Dashboard() {
   const { firestore, user, isUserLoading } = useFirebase();
+  const [activitySearch, setActivitySearch] = useState('');
 
   // Guard the queries with the user instance
   const patientsRef = useMemoFirebase(() => {
@@ -72,12 +75,18 @@ export default function Dashboard() {
 
   const recentAppointmentsQuery = useMemoFirebase(() => {
     if (!appointmentsRef) return null;
-    return query(appointmentsRef, orderBy('createdAt', 'desc'), limit(5));
+    return query(appointmentsRef, orderBy('createdAt', 'desc'), limit(10));
   }, [appointmentsRef]);
   
   const { data: patients, isLoading: isLoadingPatients } = useCollection(patientsRef);
   const { data: doctors, isLoading: isLoadingDoctors } = useCollection(doctorsRef);
   const { data: appointments, isLoading: isLoadingAppointments } = useCollection(recentAppointmentsQuery);
+
+  // Filter appointments for the local activity search
+  const filteredAppointments = (appointments || []).filter(appt => 
+    appt.patientName?.toLowerCase().includes(activitySearch.toLowerCase()) ||
+    appt.doctorName?.toLowerCase().includes(activitySearch.toLowerCase())
+  );
 
   // Mock current user display info
   const displayUser = {
@@ -219,14 +228,20 @@ export default function Dashboard() {
 
         {/* Recent Appointments */}
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
+          <CardHeader className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
               <CardTitle className="font-headline text-xl">Recent Activity</CardTitle>
               <CardDescription>Newly created appointments across the hospital.</CardDescription>
             </div>
-            <Button variant="ghost" size="sm" asChild>
-              <Link href="/appointments">View All</Link>
-            </Button>
+            <div className="relative w-full md:w-64">
+              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input 
+                placeholder="Search activity..." 
+                className="pl-8 h-9" 
+                value={activitySearch}
+                onChange={(e) => setActivitySearch(e.target.value)}
+              />
+            </div>
           </CardHeader>
           <CardContent>
             <Table>
@@ -247,8 +262,8 @@ export default function Dashboard() {
                       <Loader2 className="h-6 w-6 animate-spin mx-auto text-primary" />
                     </TableCell>
                   </TableRow>
-                ) : (appointments || []).length > 0 ? (
-                  appointments!.map((appt) => (
+                ) : filteredAppointments.length > 0 ? (
+                  filteredAppointments.map((appt) => (
                     <TableRow key={appt.id}>
                       <TableCell className="font-medium">{appt.patientName}</TableCell>
                       <TableCell>{appt.doctorName}</TableCell>
@@ -278,7 +293,7 @@ export default function Dashboard() {
                 ) : (
                   <TableRow>
                     <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">
-                      No recent appointments found.
+                      No activity found matching your search.
                     </TableCell>
                   </TableRow>
                 )}

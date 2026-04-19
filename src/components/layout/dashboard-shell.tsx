@@ -1,7 +1,7 @@
 
 "use client"
 
-import React from 'react';
+import React, { useState } from 'react';
 import { SidebarNav } from './sidebar-nav';
 import { UserRole, ROLE_LABELS } from '@/lib/constants';
 import { 
@@ -14,7 +14,9 @@ import {
   Check,
   Trash2,
   Clock,
-  Info
+  Info,
+  ChevronRight,
+  UserCircle
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -53,6 +55,8 @@ interface DashboardShellProps {
 export function DashboardShell({ children, user: displayUser }: DashboardShellProps) {
   const { firestore, auth, user } = useFirebase();
   const router = useRouter();
+  const [globalSearch, setGlobalSearch] = useState('');
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
 
   // Notifications Fetching
   const notificationsRef = useMemoFirebase(() => {
@@ -67,6 +71,18 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
 
   const { data: notifications, isLoading: isLoadingNotifications } = useCollection(notificationsQuery);
   const unreadCount = notifications?.filter(n => !n.isRead).length || 0;
+
+  // Global Patient Search
+  const patientsRef = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return collection(firestore, 'patients');
+  }, [firestore, user]);
+
+  const { data: allPatients } = useCollection(patientsRef);
+
+  const searchResults = globalSearch.length >= 2 
+    ? allPatients?.filter(p => p.fullName.toLowerCase().includes(globalSearch.toLowerCase())).slice(0, 5) 
+    : [];
 
   const handleLogout = async () => {
     try {
@@ -112,13 +128,56 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
               </SheetContent>
             </Sheet>
             
-            <div className="relative hidden w-64 md:block">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input
-                type="search"
-                placeholder="Search patient, records..."
-                className="pl-8 bg-muted/50"
-              />
+            <div className="relative hidden md:block w-72">
+              <Popover open={isSearchOpen && globalSearch.length >= 2} onOpenChange={setIsSearchOpen}>
+                <PopoverTrigger asChild>
+                  <div className="relative w-full">
+                    <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      type="search"
+                      placeholder="Search patients..."
+                      className="pl-8 bg-muted/50"
+                      value={globalSearch}
+                      onChange={(e) => {
+                        setGlobalSearch(e.target.value);
+                        setIsSearchOpen(true);
+                      }}
+                      onFocus={() => setIsSearchOpen(true)}
+                    />
+                  </div>
+                </PopoverTrigger>
+                <PopoverContent className="w-80 p-2" align="start" onOpenAutoFocus={(e) => e.preventDefault()}>
+                  <div className="space-y-1">
+                    <h5 className="text-[10px] uppercase font-bold text-muted-foreground px-2 py-1 tracking-wider">Patient Results</h5>
+                    {searchResults && searchResults.length > 0 ? (
+                      searchResults.map((p) => (
+                        <Link 
+                          key={p.id} 
+                          href="/patients" 
+                          className="flex items-center justify-between p-2 rounded-md hover:bg-muted transition-colors"
+                          onClick={() => {
+                            setGlobalSearch('');
+                            setIsSearchOpen(false);
+                          }}
+                        >
+                          <div className="flex items-center gap-3">
+                            <UserCircle className="h-4 w-4 text-primary" />
+                            <div className="flex flex-col">
+                              <span className="text-sm font-medium">{p.fullName}</span>
+                              <span className="text-[10px] text-muted-foreground">{p.phoneNumber}</span>
+                            </div>
+                          </div>
+                          <ChevronRight className="h-3 w-3 text-muted-foreground" />
+                        </Link>
+                      ))
+                    ) : (
+                      <div className="p-4 text-center text-xs text-muted-foreground">
+                        No matches found for "{globalSearch}"
+                      </div>
+                    )}
+                  </div>
+                </PopoverContent>
+              </Popover>
             </div>
           </div>
 

@@ -1,4 +1,3 @@
-
 "use client"
 
 import React, { useState } from 'react';
@@ -17,7 +16,8 @@ import {
   Info,
   ChevronRight,
   UserCircle,
-  Globe
+  Globe,
+  ChevronDown
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -61,7 +61,6 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
   const [globalSearch, setGlobalSearch] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
 
-  // Notifications Fetching
   const notificationsRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return collection(firestore, 'users', user.uid, 'notifications');
@@ -75,7 +74,6 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
   const { data: notifications, isLoading: isLoadingNotifications } = useCollection(notificationsQuery);
   const unreadCount = notifications?.filter(n => !n.isRead).length || 0;
 
-  // Global Patient Search
   const patientsRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return collection(firestore, 'patients');
@@ -113,17 +111,14 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
   };
 
   return (
-    <div className={`flex min-h-screen bg-background ${language === 'fa' ? 'font-farsi' : ''}`}>
-      {/* Desktop Sidebar */}
-      <aside className={`hidden w-64 border-x bg-sidebar md:block`}>
+    <div className={`flex min-h-screen bg-[#F8FAFC] ${language === 'fa' ? 'font-farsi' : ''}`}>
+      <aside className={`hidden w-64 border-r bg-white md:block`}>
         <SidebarNav role={displayUser.role} />
       </aside>
 
-      {/* Main Content Area */}
       <div className="flex flex-1 flex-col overflow-hidden">
-        {/* Header */}
-        <header className="flex h-16 items-center justify-between border-b bg-card px-4 md:px-6">
-          <div className="flex items-center gap-4">
+        <header className="flex h-20 items-center justify-between bg-white px-8">
+          <div className="flex flex-1 items-center gap-4">
             <Sheet>
               <SheetTrigger asChild>
                 <Button variant="ghost" size="icon" className="md:hidden">
@@ -135,15 +130,15 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
               </SheetContent>
             </Sheet>
             
-            <div className="relative hidden md:block w-72">
+            <div className="relative w-full max-w-md">
               <Popover open={isSearchOpen && globalSearch.length >= 2} onOpenChange={setIsSearchOpen}>
                 <PopoverTrigger asChild>
                   <div className="relative w-full">
-                    <Search className={`absolute ${language === 'fa' ? 'right-2.5' : 'left-2.5'} top-2.5 h-4 w-4 text-muted-foreground`} />
+                    <Search className={`absolute ${language === 'fa' ? 'right-4' : 'left-4'} top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground`} />
                     <Input
                       type="search"
                       placeholder={t.searchPatients}
-                      className={`${language === 'fa' ? 'pr-8' : 'pl-8'} bg-muted/50`}
+                      className={`${language === 'fa' ? 'pr-12' : 'pl-12'} h-12 bg-[#F1F5F9] border-none rounded-full`}
                       value={globalSearch}
                       onChange={(e) => {
                         setGlobalSearch(e.target.value);
@@ -188,19 +183,13 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
             </div>
           </div>
 
-          <div className="flex items-center gap-2 md:gap-4">
-            <Button variant="ghost" size="sm" onClick={toggleLanguage} className="flex items-center gap-2">
-              <Globe className="h-4 w-4" />
-              <span className="text-xs font-semibold">{t.switchLanguage}</span>
-            </Button>
-
-            {/* Notifications Bell */}
+          <div className="flex items-center gap-6">
             <Popover>
               <PopoverTrigger asChild>
-                <Button variant="ghost" size="icon" className="relative h-10 w-10">
-                  <Bell className="h-5 w-5" />
+                <Button variant="ghost" size="icon" className="relative h-12 w-12 rounded-full bg-[#F1F5F9]">
+                  <Bell className="h-5 w-5 text-blue-600" />
                   {unreadCount > 0 && (
-                    <span className={`absolute ${language === 'fa' ? 'left-2' : 'right-2'} top-2 h-4 w-4 rounded-full bg-destructive text-[10px] font-bold text-white flex items-center justify-center animate-pulse`}>
+                    <span className={`absolute ${language === 'fa' ? 'left-2' : 'right-2'} top-2 h-4 w-4 rounded-full bg-destructive text-[10px] font-bold text-white flex items-center justify-center`}>
                       {unreadCount > 9 ? '9+' : unreadCount}
                     </span>
                   )}
@@ -209,119 +198,54 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
               <PopoverContent className="w-80 p-0" align={language === 'fa' ? 'start' : 'end'}>
                 <div className="p-4 border-b flex items-center justify-between">
                   <h4 className="font-semibold text-sm">{t.notifications}</h4>
-                  {unreadCount > 0 && (
-                    <Badge variant="secondary" className="text-[10px]">
-                      {unreadCount} {language === 'fa' ? 'جدید' : 'New'}
-                    </Badge>
-                  )}
                 </div>
                 <ScrollArea className="h-[350px]">
-                  {isLoadingNotifications ? (
-                    <div className="flex items-center justify-center h-20">
-                      <p className="text-xs text-muted-foreground">{language === 'fa' ? 'در حال همگام‌سازی...' : 'Syncing alerts...'}</p>
+                  {notifications?.map((notif) => (
+                    <div key={notif.id} className="p-4 border-b group hover:bg-muted/50">
+                      <p className="text-xs font-medium">{notif.message}</p>
                     </div>
-                  ) : notifications && notifications.length > 0 ? (
-                    <div className="flex flex-col">
-                      {notifications.map((notif) => (
-                        <div 
-                          key={notif.id} 
-                          className={`p-4 border-b group hover:bg-muted/50 transition-colors ${!notif.isRead ? 'bg-primary/5' : ''}`}
-                        >
-                          <div className="flex gap-3">
-                            <div className="mt-1">
-                              <Info className={`h-4 w-4 ${!notif.isRead ? 'text-primary' : 'text-muted-foreground'}`} />
-                            </div>
-                            <div className="flex-1 space-y-1 text-start">
-                              <p className={`text-xs leading-tight ${!notif.isRead ? 'font-semibold' : 'text-muted-foreground'}`}>
-                                {notif.message}
-                              </p>
-                              <div className="flex items-center justify-between">
-                                <span className="text-[10px] text-muted-foreground flex items-center gap-1">
-                                  <Clock className="h-3 w-3" />
-                                  {notif.createdAt?.toDate ? notif.createdAt.toDate().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Just now'}
-                                </span>
-                                <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                  {!notif.isRead && (
-                                    <Button 
-                                      variant="ghost" 
-                                      size="icon" 
-                                      className="h-6 w-6"
-                                      onClick={() => markAsRead(notif.id)}
-                                    >
-                                      <Check className="h-3 w-3 text-primary" />
-                                    </Button>
-                                  )}
-                                  <Button 
-                                    variant="ghost" 
-                                    size="icon" 
-                                    className="h-6 w-6"
-                                    onClick={() => deleteNotification(notif.id)}
-                                  >
-                                    <Trash2 className="h-3 w-3 text-destructive" />
-                                  </Button>
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="flex flex-col items-center justify-center h-40 text-muted-foreground gap-2">
-                      <Bell className="h-8 w-8 opacity-20" />
-                      <p className="text-xs italic">{language === 'fa' ? 'تمامی اعلان‌ها خوانده شده است' : 'All caught up!'}</p>
-                    </div>
-                  )}
+                  ))}
                 </ScrollArea>
               </PopoverContent>
             </Popover>
+
+            <Button variant="ghost" onClick={toggleLanguage} className="flex items-center gap-2 h-10 px-4 rounded-full bg-[#F1F5F9]">
+              <span className="text-xl">{language === 'en' ? '🇬🇧' : '🇮🇷'}</span>
+              <span className="text-sm font-semibold">{language === 'en' ? 'English' : 'Farsi'}</span>
+              <ChevronDown className="h-4 w-4 opacity-50" />
+            </Button>
             
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="relative h-10 w-10 rounded-full">
-                  <Avatar>
-                    <AvatarImage src={displayUser.avatar} alt={displayUser.name} />
-                    <AvatarFallback>{displayUser.name.charAt(0)}</AvatarFallback>
-                  </Avatar>
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent className="w-56" align={language === 'fa' ? 'start' : 'end'} forceMount>
-                <DropdownMenuLabel className="font-normal">
-                  <div className={`flex flex-col space-y-1 ${language === 'fa' ? 'text-right' : ''}`}>
-                    <p className="text-sm font-medium leading-none">{displayUser.name}</p>
-                    <p className="text-xs leading-none text-muted-foreground">
-                      {ROLE_LABELS[displayUser.role]}
-                    </p>
-                  </div>
-                </DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem asChild className={language === 'fa' ? 'flex-row-reverse' : ''}>
-                  <Link href="/settings">
-                    <UserIcon className={`${language === 'fa' ? 'ml-2' : 'mr-2'} h-4 w-4`} />
-                    <span>{t.profile}</span>
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild className={language === 'fa' ? 'flex-row-reverse' : ''}>
-                  <Link href="/settings">
-                    <Settings className={`${language === 'fa' ? 'ml-2' : 'mr-2'} h-4 w-4`} />
-                    <span>{t.settings}</span>
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem 
-                  className={`text-destructive focus:bg-destructive/10 focus:text-destructive ${language === 'fa' ? 'flex-row-reverse' : ''}`} 
-                  onClick={handleLogout}
-                >
-                  <LogOut className={`${language === 'fa' ? 'ml-2' : 'mr-2'} h-4 w-4`} />
-                  <span>{t.logout}</span>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <div className="flex items-center gap-3">
+              <div className="flex flex-col text-right">
+                <span className="text-sm font-bold">{displayUser.name}</span>
+                <span className="text-xs text-muted-foreground font-medium">{ROLE_LABELS[displayUser.role]}</span>
+              </div>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" className="relative h-12 w-12 rounded-full p-0">
+                    <Avatar className="h-12 w-12 border-2 border-white shadow-sm">
+                      <AvatarImage src={displayUser.avatar} alt={displayUser.name} />
+                      <AvatarFallback>{displayUser.name.charAt(0)}</AvatarFallback>
+                    </Avatar>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent className="w-56" align="end">
+                  <DropdownMenuItem asChild>
+                    <Link href="/settings" className="flex items-center">
+                      <UserIcon className="mr-2 h-4 w-4" /> <span>{t.profile}</span>
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={handleLogout} className="text-destructive">
+                    <LogOut className="mr-2 h-4 w-4" /> <span>{t.logout}</span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           </div>
         </header>
 
-        {/* Page Content */}
-        <main className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
+        <main className="flex-1 overflow-y-auto p-8">
           {children}
         </main>
       </div>

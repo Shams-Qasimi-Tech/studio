@@ -1,4 +1,3 @@
-
 "use client"
 
 import React, { useState } from 'react';
@@ -17,7 +16,14 @@ import {
   Pill,
   Loader2,
   CalendarCheck,
-  Search
+  Search,
+  MoreVertical,
+  ChevronRight,
+  Bed,
+  Home,
+  UserPlus,
+  Flame,
+  Stethoscope
 } from 'lucide-react';
 import { 
   Card, 
@@ -38,34 +44,48 @@ import {
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { 
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
+  LineChart, Line, PieChart, Pie, Cell, RadialBarChart, RadialBar, Legend
+} from 'recharts';
 import { useFirebase, useCollection, useDoc, useMemoFirebase } from '@/firebase';
 import { collection, query, orderBy, limit, doc } from 'firebase/firestore';
 import { useLanguage } from '@/components/language-context';
 
-const revenueData = [
-  { name: 'Mon', revenue: 4500 },
-  { name: 'Tue', revenue: 5200 },
-  { name: 'Wed', revenue: 4800 },
-  { name: 'Thu', revenue: 6100 },
-  { name: 'Fri', revenue: 5900 },
-  { name: 'Sat', revenue: 3200 },
-  { name: 'Sun', revenue: 2500 },
+const caseData = [
+  { name: 'Jan', positive: 4000, negative: 2400 },
+  { name: 'Feb', positive: 3000, negative: 1398 },
+  { name: 'Mar', positive: 2000, negative: 9800 },
+  { name: 'Apr', positive: 2780, negative: 3908 },
+  { name: 'May', positive: 1890, negative: 4800 },
+  { name: 'Jun', positive: 2390, negative: 3800 },
+];
+
+const deptData = [
+  { name: 'Cardiology', value: 60, fill: '#3B82F6' },
+  { name: 'Neurology', value: 30, fill: '#F59E0B' },
+  { name: 'Dermatology', value: 10, fill: '#3B82F6' },
+];
+
+const roomAvailability = [
+  { name: 'General Ward', count: 56, icon: Bed, color: 'text-purple-500' },
+  { name: 'Private Room', count: 45, icon: Home, color: 'text-blue-500' },
+  { name: 'Semi-private', count: 32, icon: UserPlus, color: 'text-yellow-500' },
+  { name: 'Emergency Room', count: 12, icon: Flame, color: 'text-red-500' },
+  { name: 'ICU', count: 10, icon: Activity, color: 'text-green-500' },
 ];
 
 export default function Dashboard() {
   const { firestore, user, isUserLoading } = useFirebase();
   const { t, language } = useLanguage();
-  const [activitySearch, setActivitySearch] = useState('');
 
-  // Fetch full user profile for display and role verification
   const userProfileRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return doc(firestore, 'users', user.uid);
   }, [firestore, user]);
   const { data: userProfile } = useDoc(userProfileRef);
 
-  // Guard the queries with the user instance
   const patientsRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return collection(firestore, 'patients');
@@ -83,20 +103,13 @@ export default function Dashboard() {
 
   const recentAppointmentsQuery = useMemoFirebase(() => {
     if (!appointmentsRef) return null;
-    return query(appointmentsRef, orderBy('createdAt', 'desc'), limit(10));
+    return query(appointmentsRef, orderBy('createdAt', 'desc'), limit(4));
   }, [appointmentsRef]);
   
   const { data: patients, isLoading: isLoadingPatients } = useCollection(patientsRef);
   const { data: doctors, isLoading: isLoadingDoctors } = useCollection(doctorsRef);
   const { data: appointments, isLoading: isLoadingAppointments } = useCollection(recentAppointmentsQuery);
 
-  // Filter appointments for the local activity search
-  const filteredAppointments = (appointments || []).filter(appt => 
-    appt.patientName?.toLowerCase().includes(activitySearch.toLowerCase()) ||
-    appt.doctorName?.toLowerCase().includes(activitySearch.toLowerCase())
-  );
-
-  // Mock current user display info
   const displayUser = {
     name: userProfile?.fullName || user?.displayName || user?.email?.split('@')[0] || "Staff User",
     role: (userProfile?.role as any) || "admin",
@@ -114,187 +127,197 @@ export default function Dashboard() {
   return (
     <DashboardShell user={displayUser}>
       <div className="flex flex-col gap-8">
-        {/* Welcome Section */}
-        <div className={`flex flex-col gap-2 md:flex-row md:items-center md:justify-between ${language === 'fa' ? 'md:flex-row-reverse' : ''}`}>
-          <div className={language === 'fa' ? 'text-right' : ''}>
-            <h1 className="text-3xl font-bold tracking-tight font-headline">{t.hospitalDashboard}</h1>
-            <p className="text-muted-foreground">{t.realTimeOverview}</p>
-          </div>
-          <div className="flex gap-2">
-            <Button className="bg-primary hover:bg-primary/90" asChild>
-              <Link href="/appointments" className={language === 'fa' ? 'flex-row-reverse' : ''}>
-                <Calendar className={`${language === 'fa' ? 'ml-2' : 'mr-2'} h-4 w-4`} /> {t.bookAppointment}
-              </Link>
-            </Button>
-          </div>
-        </div>
-
         {/* Stats Grid */}
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
           <StatsCard 
-            title={t.totalPatients} 
-            value={isLoadingPatients ? "..." : (patients?.length || 0)} 
+            title="Total Doctors" 
+            value={isLoadingDoctors ? "..." : (doctors?.length || 40)} 
+            icon={Stethoscope} 
+            variant="primary"
+            trend={{ value: 3.2, isUp: true, text: "3 Doctors joined this week" }}
+          />
+          <StatsCard 
+            title="Total Patient" 
+            value={isLoadingPatients ? "..." : (patients?.length || 14685)} 
             icon={Users} 
-            description={t.activeRecords}
+            trend={{ value: 1.3, isUp: true, text: "Up from past week" }}
           />
           <StatsCard 
-            title={t.totalDoctors} 
-            value={isLoadingDoctors ? "..." : (doctors?.length || 0)} 
-            icon={Activity} 
-            description={t.medicalStaffCount}
-          />
-          <StatsCard 
-            title={t.appointments} 
-            value={isLoadingAppointments ? "..." : (appointments?.length || 0)} 
-            icon={CalendarCheck} 
-            description={language === 'fa' ? 'تعداد کل نوبت‌ها' : 'Total scheduled visits'}
-          />
-          <StatsCard 
-            title={language === 'fa' ? 'درآمد امروز' : "Today's Revenue"} 
-            value={language === 'fa' ? '۱۲,۴۵۰ دلار' : "$12,450"} 
+            title="Total Transaction" 
+            value="$89,000" 
             icon={CreditCard} 
-            trend={{ value: 4, isUp: true }}
-            description={language === 'fa' ? 'پرداختی‌های پردازش شده' : 'Payments processed'}
+            trend={{ value: 4.3, isUp: false, text: "Down from yesterday" }}
+          />
+          <StatsCard 
+            title="Total Appointment" 
+            value={isLoadingAppointments ? "..." : (appointments?.length || 1460)} 
+            icon={CalendarCheck} 
+            trend={{ value: 1.8, isUp: true, text: "Up from yesterday" }}
           />
         </div>
 
-        {/* Charts and Tables */}
-        <div className="grid gap-6 lg:grid-cols-7">
-          <Card className="lg:col-span-4">
-            <CardHeader className={language === 'fa' ? 'text-right' : ''}>
-              <CardTitle className="font-headline">{language === 'fa' ? 'خلاصه درآمد' : 'Revenue Summary'}</CardTitle>
-              <CardDescription>{language === 'fa' ? 'روندهای درآمد روزانه برای هفته جاری.' : 'Daily revenue trends for the current week.'}</CardDescription>
+        <div className="grid gap-6 lg:grid-cols-12">
+          {/* Appointment Section */}
+          <Card className="lg:col-span-4 border-none shadow-sm">
+            <CardHeader className="flex flex-row items-center justify-between">
+              <CardTitle className="text-lg font-bold">Appointment</CardTitle>
+              <Link href="/appointments" className="text-sm text-muted-foreground hover:text-primary">View all</Link>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {isLoadingAppointments ? (
+                <div className="flex justify-center p-4"><Loader2 className="h-6 w-6 animate-spin" /></div>
+              ) : appointments?.map((appt, i) => (
+                <div key={appt.id || i} className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <Avatar>
+                      <AvatarImage src={`https://picsum.photos/seed/${appt.id}/100/100`} />
+                      <AvatarFallback>{appt.doctorName?.[0]}</AvatarFallback>
+                    </Avatar>
+                    <div className="flex flex-col">
+                      <span className="text-sm font-bold">{appt.doctorName || 'Dr Mamun'}</span>
+                      <span className="text-xs text-muted-foreground">{appt.type || 'Psychiatrist'}</span>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-xs font-medium text-muted-foreground">Today</div>
+                    <div className="text-sm font-bold">{appt.appointmentDateTime ? new Date(appt.appointmentDateTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '09:40'}</div>
+                  </div>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+
+          {/* Room Availability */}
+          <Card className="lg:col-span-4 border-none shadow-sm">
+            <CardHeader>
+              <CardTitle className="text-lg font-bold">Room Availability</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {roomAvailability.map((room, i) => (
+                <div key={i} className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className={cn("p-2 rounded-lg bg-muted/50", room.color)}>
+                      <room.icon className="h-4 w-4" />
+                    </div>
+                    <span className="text-sm font-medium">{room.name}</span>
+                  </div>
+                  <span className="text-sm font-bold">{room.count}</span>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+
+          {/* Most Visited Dept */}
+          <Card className="lg:col-span-4 border-none shadow-sm">
+            <CardHeader className="flex flex-row items-center justify-between">
+              <CardTitle className="text-lg font-bold">Most Visited Dept.</CardTitle>
+              <Button variant="ghost" size="sm" className="text-xs">Details</Button>
             </CardHeader>
             <CardContent>
-              <div className="h-[300px] w-full">
+              <div className="h-[200px]">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={revenueData}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--muted))" />
-                    <XAxis dataKey="name" axisLine={false} tickLine={false} orientation={language === 'fa' ? 'top' : 'bottom'} />
-                    <YAxis axisLine={false} tickLine={false} tickFormatter={(value) => `$${value}`} orientation={language === 'fa' ? 'right' : 'left'} />
-                    <Tooltip 
-                      contentStyle={{ backgroundColor: 'hsl(var(--card))', borderRadius: '8px', border: '1px solid hsl(var(--border))' }}
-                      cursor={{ fill: 'hsl(var(--muted))', opacity: 0.4 }}
-                    />
-                    <Bar dataKey="revenue" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} barSize={40} />
-                  </BarChart>
+                  <RadialBarChart innerRadius="30%" outerRadius="100%" data={deptData} startAngle={180} endAngle={0}>
+                    <RadialBar background dataKey="value" cornerRadius={10} />
+                    <Tooltip />
+                  </RadialBarChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="mt-4 grid grid-cols-3 gap-2">
+                {deptData.map((item, i) => (
+                  <div key={i} className="flex flex-col items-center">
+                    <div className="flex items-center gap-2">
+                      <div className="h-2 w-2 rounded-full" style={{ backgroundColor: item.fill }} />
+                      <span className="text-[10px] font-bold">{item.value}%</span>
+                    </div>
+                    <span className="text-[10px] text-muted-foreground">{item.name}</span>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="grid gap-6 lg:grid-cols-12">
+          {/* Reported Cases */}
+          <Card className="lg:col-span-6 border-none shadow-sm">
+            <CardHeader className="flex flex-row items-center justify-between">
+              <CardTitle className="text-lg font-bold">Reported Cases</CardTitle>
+              <Badge variant="outline" className="text-[10px] bg-[#EEF2FF] text-blue-600 border-none px-4 h-8 rounded-lg flex items-center gap-2">
+                Neurology <ChevronRight className="h-3 w-3 rotate-90" />
+              </Badge>
+            </CardHeader>
+            <CardContent>
+              <div className="h-[250px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={caseData}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                    <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10 }} />
+                    <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10 }} />
+                    <Tooltip />
+                    <Line type="monotone" dataKey="positive" stroke="#3B82F6" strokeWidth={3} dot={false} />
+                    <Line type="monotone" dataKey="negative" stroke="#F59E0B" strokeWidth={3} dot={false} />
+                  </LineChart>
                 </ResponsiveContainer>
               </div>
             </CardContent>
           </Card>
 
-          <Card className="lg:col-span-3">
-            <CardHeader className={language === 'fa' ? 'text-right' : ''}>
-              <CardTitle className="font-headline">{language === 'fa' ? 'دسترسی سریع' : 'Quick Actions'}</CardTitle>
-              <CardDescription>{language === 'fa' ? 'وظایف رایج بر اساس نقش شما.' : 'Common tasks for your role.'}</CardDescription>
+          {/* Reports */}
+          <Card className="lg:col-span-3 border-none shadow-sm">
+            <CardHeader className="flex flex-row items-center justify-between">
+              <CardTitle className="text-lg font-bold">Reports</CardTitle>
+              <Link href="/reports" className="text-xs text-muted-foreground hover:text-primary">View all</Link>
             </CardHeader>
-            <CardContent className="flex flex-col gap-3">
-              <Button variant="outline" className={`justify-between ${language === 'fa' ? 'flex-row-reverse' : ''}`} asChild>
-                <Link href="/patients">
-                  <span className={`flex items-center gap-3 ${language === 'fa' ? 'flex-row-reverse' : ''}`}>
-                    <UserCheck className="h-5 w-5 text-primary" />
-                    {language === 'fa' ? 'ثبت بیمار جدید' : 'Register New Patient'}
-                  </span>
-                  <ArrowRight className={`h-4 w-4 ${language === 'fa' ? 'rotate-180' : ''}`} />
-                </Link>
-              </Button>
-              <Button variant="outline" className={`justify-between ${language === 'fa' ? 'flex-row-reverse' : ''}`} asChild>
-                <Link href="/laboratory">
-                  <span className={`flex items-center gap-3 ${language === 'fa' ? 'flex-row-reverse' : ''}`}>
-                    <Microscope className="h-5 w-5 text-primary" />
-                    {language === 'fa' ? 'مشاهده نتایج آزمایشگاه' : 'View Lab Results'}
-                  </span>
-                  <ArrowRight className={`h-4 w-4 ${language === 'fa' ? 'rotate-180' : ''}`} />
-                </Link>
-              </Button>
-              <Button variant="outline" className={`justify-between ${language === 'fa' ? 'flex-row-reverse' : ''}`} asChild>
-                <Link href="/pharmacy">
-                  <span className={`flex items-center gap-3 ${language === 'fa' ? 'flex-row-reverse' : ''}`}>
-                    <Pill className="h-5 w-5 text-primary" />
-                    {language === 'fa' ? 'موجودی داروخانه' : 'Pharmacy Inventory'}
-                  </span>
-                  <ArrowRight className={`h-4 w-4 ${language === 'fa' ? 'rotate-180' : ''}`} />
-                </Link>
-              </Button>
+            <CardContent className="space-y-4">
+              {[1, 2].map((i) => (
+                <div key={i} className="space-y-2 p-3 rounded-xl bg-blue-50/50">
+                  <div className="flex gap-3">
+                    <div className="h-8 w-8 rounded-lg bg-blue-600 flex items-center justify-center text-white shrink-0">
+                      <Activity className="h-4 w-4" />
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-xs font-semibold leading-tight">A shower broken in room number 135...</p>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] text-muted-foreground">1 minute ago</span>
+                        <Link href="#" className="text-[10px] font-bold text-blue-600 flex items-center gap-1">
+                          View Report <ArrowRight className="h-2 w-2" />
+                        </Link>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+
+          {/* Doctors List */}
+          <Card className="lg:col-span-3 border-none shadow-sm">
+            <CardHeader>
+              <CardTitle className="text-lg font-bold">Doctors List</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {isLoadingDoctors ? (
+                <div className="flex justify-center"><Loader2 className="h-5 w-5 animate-spin" /></div>
+              ) : doctors?.slice(0, 4).map((doc, i) => (
+                <div key={doc.id || i} className="flex items-center justify-between group">
+                  <div className="flex items-center gap-3">
+                    <Avatar className="h-10 w-10">
+                      <AvatarImage src={`https://picsum.photos/seed/${doc.id}/100/100`} />
+                      <AvatarFallback>{doc.fullName?.[0]}</AvatarFallback>
+                    </Avatar>
+                    <div className="flex flex-col">
+                      <span className="text-xs font-bold">{doc.fullName || 'Dr Mamun'}</span>
+                      <span className="text-[10px] text-muted-foreground">{doc.specialization || 'Psychiatrist'}</span>
+                    </div>
+                  </div>
+                  <Button variant="ghost" size="icon" className="h-8 w-8">
+                    <MoreVertical className="h-4 w-4" />
+                  </Button>
+                </div>
+              ))}
             </CardContent>
           </Card>
         </div>
-
-        {/* Recent Appointments */}
-        <Card>
-          <CardHeader className={`flex flex-col md:flex-row md:items-center justify-between gap-4 ${language === 'fa' ? 'md:flex-row-reverse' : ''}`}>
-            <div className={language === 'fa' ? 'text-right' : ''}>
-              <CardTitle className="font-headline text-xl">{language === 'fa' ? 'فعالیت‌های اخیر' : 'Recent Activity'}</CardTitle>
-              <CardDescription>{language === 'fa' ? 'نوبت‌های جدید ایجاد شده در کل بیمارستان.' : 'Newly created appointments across the hospital.'}</CardDescription>
-            </div>
-            <div className="relative w-full md:w-64">
-              <Search className={`absolute ${language === 'fa' ? 'right-2.5' : 'left-2.5'} top-2.5 h-4 w-4 text-muted-foreground`} />
-              <Input 
-                placeholder={language === 'fa' ? 'جستجوی فعالیت...' : "Search activity..."} 
-                className={`${language === 'fa' ? 'pr-8 text-right' : 'pl-8'} h-9`} 
-                value={activitySearch}
-                onChange={(e) => setActivitySearch(e.target.value)}
-              />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow className={language === 'fa' ? 'flex-row-reverse' : ''}>
-                  <TableHead className={language === 'fa' ? 'text-right' : ''}>{language === 'fa' ? 'بیمار' : 'Patient'}</TableHead>
-                  <TableHead className={language === 'fa' ? 'text-right' : ''}>{language === 'fa' ? 'پزشک' : 'Doctor'}</TableHead>
-                  <TableHead className={language === 'fa' ? 'text-right' : ''}>{language === 'fa' ? 'زمان' : 'Time'}</TableHead>
-                  <TableHead className={language === 'fa' ? 'text-right' : ''}>{language === 'fa' ? 'نوع' : 'Type'}</TableHead>
-                  <TableHead className={language === 'fa' ? 'text-right' : ''}>{language === 'fa' ? 'وضعیت' : 'Status'}</TableHead>
-                  <TableHead className={language === 'fa' ? 'text-left' : 'text-right'}>{language === 'fa' ? 'عملیات' : 'Action'}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {isLoadingAppointments ? (
-                  <TableRow>
-                    <TableCell colSpan={6} className="h-24 text-center">
-                      <Loader2 className="h-6 w-6 animate-spin mx-auto text-primary" />
-                    </TableCell>
-                  </TableRow>
-                ) : filteredAppointments.length > 0 ? (
-                  filteredAppointments.map((appt) => (
-                    <TableRow key={appt.id} className={language === 'fa' ? 'flex-row-reverse' : ''}>
-                      <TableCell className={`font-medium ${language === 'fa' ? 'text-right' : ''}`}>{appt.patientName}</TableCell>
-                      <TableCell className={language === 'fa' ? 'text-right' : ''}>{appt.doctorName}</TableCell>
-                      <TableCell className={language === 'fa' ? 'text-right' : ''}>
-                        <div className={`flex items-center gap-2 ${language === 'fa' ? 'flex-row-reverse' : ''}`}>
-                          <Clock className="h-4 w-4 text-muted-foreground" />
-                          {appt.appointmentDateTime ? new Date(appt.appointmentDateTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'N/A'}
-                        </div>
-                      </TableCell>
-                      <TableCell className={language === 'fa' ? 'text-right' : ''}>
-                        <Badge variant="outline" className="text-[10px] font-normal">
-                          {appt.type || (language === 'fa' ? 'چکاپ' : 'Checkup')}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className={language === 'fa' ? 'text-right' : ''}>
-                        <Badge variant={appt.status === 'Confirmed' ? 'default' : appt.status === 'Pending' ? 'secondary' : 'outline'}>
-                          {appt.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className={language === 'fa' ? 'text-left' : 'text-right'}>
-                        <Button variant="ghost" size="sm" asChild>
-                          <Link href="/appointments">{language === 'fa' ? 'جزئیات' : 'Details'}</Link>
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                ) : (
-                  <TableRow>
-                    <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">
-                      {language === 'fa' ? 'فعالیتی یافت نشد.' : 'No activity found matching your search.'}
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
       </div>
     </DashboardShell>
   );

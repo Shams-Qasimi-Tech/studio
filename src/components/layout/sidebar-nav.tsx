@@ -1,9 +1,8 @@
-
 "use client"
 
 import React from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { 
   LayoutDashboard, 
   Users, 
@@ -16,11 +15,14 @@ import {
   BarChart, 
   Settings,
   ShieldCheck,
-  Activity
+  Activity,
+  LogOut
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { UserRole } from '@/lib/constants';
 import { useLanguage } from '@/components/language-context';
+import { useFirebase } from '@/firebase';
+import { signOut } from 'firebase/auth';
 
 interface NavItem {
   id: string;
@@ -35,45 +37,73 @@ const navItems: NavItem[] = [
   { id: 'doctors', href: '/doctors', icon: Stethoscope, roles: ['admin', 'receptionist'] },
   { id: 'appointments', href: '/appointments', icon: Calendar, roles: ['admin', 'doctor', 'receptionist'] },
   { id: 'admissions', href: '/admissions', icon: Bed, roles: ['admin', 'nurse', 'receptionist', 'doctor'] },
-  { id: 'pharmacy', href: '/pharmacy', icon: Pill, roles: ['admin', 'pharmacist', 'doctor'] },
   { id: 'laboratory', href: '/laboratory', icon: Microscope, roles: ['admin', 'lab-technician', 'doctor'] },
   { id: 'billing', href: '/billing', icon: Receipt, roles: ['admin', 'accountant'] },
-  { id: 'reports', href: '/reports', icon: BarChart, roles: ['admin', 'accountant'] },
   { id: 'staffAdmin', href: '/staff', icon: ShieldCheck, roles: ['admin'] },
   { id: 'settings', href: '/settings', icon: Settings, roles: ['admin', 'doctor', 'receptionist', 'nurse', 'pharmacist', 'lab-technician', 'accountant'] },
 ];
 
 export function SidebarNav({ role }: { role: UserRole }) {
   const pathname = usePathname();
+  const { auth } = useFirebase();
+  const router = useRouter();
   const { t, language } = useLanguage();
 
+  const handleLogout = async () => {
+    try {
+      await signOut(auth);
+      router.push('/');
+    } catch (error) {
+      console.error("Logout failed:", error);
+    }
+  };
+
   return (
-    <nav className="flex flex-col gap-1 p-4">
-      <div className={`mb-6 flex items-center gap-2 px-2 ${language === 'fa' ? 'flex-row-reverse' : ''}`}>
-        <Activity className="h-8 w-8 text-primary" />
-        <span className="text-xl font-bold tracking-tight text-primary font-headline">{t.appName}</span>
+    <div className="flex h-full flex-col">
+      <div className="flex h-20 items-center gap-3 px-8">
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+          <Activity className="h-6 w-6" />
+        </div>
+        <span className="text-xl font-bold tracking-tight text-foreground font-headline">{t.appName}</span>
       </div>
-      
-      {navItems
-        .filter(item => item.roles.includes(role))
-        .map((item) => {
-          const isActive = pathname.startsWith(item.href);
-          const label = (t as any)[item.id] || item.id;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={cn(
-                "group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-                isActive ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-muted-foreground",
-                language === 'fa' && "flex-row-reverse text-right"
-              )}
-            >
-              <item.icon className={cn("h-5 w-5", isActive ? "text-primary" : "text-muted-foreground group-hover:text-primary")} />
-              <span>{label}</span>
-            </Link>
-          );
-        })}
-    </nav>
+
+      <nav className="flex-1 space-y-1 px-4 py-4">
+        {navItems
+          .filter(item => item.roles.includes(role))
+          .map((item) => {
+            const isActive = pathname.startsWith(item.href);
+            const label = (t as any)[item.id] || item.id;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={cn(
+                  "group flex items-center gap-4 rounded-xl px-4 py-3 text-sm font-semibold transition-all duration-200",
+                  isActive 
+                    ? "bg-primary text-white shadow-lg shadow-primary/20" 
+                    : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+                  language === 'fa' && "flex-row-reverse text-right"
+                )}
+              >
+                <item.icon className={cn("h-5 w-5", isActive ? "text-white" : "text-muted-foreground group-hover:text-primary")} />
+                <span>{label}</span>
+              </Link>
+            );
+          })}
+      </nav>
+
+      <div className="p-4 border-t">
+        <button
+          onClick={handleLogout}
+          className={cn(
+            "flex w-full items-center gap-4 rounded-xl px-4 py-3 text-sm font-semibold text-muted-foreground transition-all hover:bg-destructive/10 hover:text-destructive",
+            language === 'fa' && "flex-row-reverse text-right"
+          )}
+        >
+          <LogOut className="h-5 w-5" />
+          <span>{t.logout}</span>
+        </button>
+      </div>
+    </div>
   );
 }

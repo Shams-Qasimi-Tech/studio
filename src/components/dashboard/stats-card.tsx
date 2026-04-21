@@ -1,44 +1,57 @@
-
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { LucideIcon } from "lucide-react";
+import { LucideIcon, TrendingUp, TrendingDown } from "lucide-react";
 
 interface StatsCardProps {
   title: string;
   value: string | number;
   description?: string;
   icon: LucideIcon;
+  variant?: 'default' | 'primary';
   trend?: {
     value: number;
     isUp: boolean;
+    text?: string;
   };
   className?: string;
 }
 
-export function StatsCard({ title, value, description, icon: Icon, trend, className }: StatsCardProps) {
+export function StatsCard({ title, value, description, icon: Icon, trend, variant = 'default', className }: StatsCardProps) {
+  const isPrimary = variant === 'primary';
+
   return (
-    <Card className={cn("overflow-hidden", className)}>
+    <Card className={cn(
+      "overflow-hidden border-none shadow-sm transition-all hover:shadow-md",
+      isPrimary ? "bg-primary text-primary-foreground" : "bg-card",
+      className
+    )}>
       <CardContent className="p-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-sm font-medium text-muted-foreground">{title}</p>
-            <h3 className="mt-1 text-2xl font-bold font-headline">{value}</h3>
-            {description && (
-              <p className="mt-1 text-xs text-muted-foreground">{description}</p>
-            )}
-            {trend && (
-              <p className={cn(
-                "mt-2 text-xs font-medium",
-                trend.isUp ? "text-green-600" : "text-destructive"
-              )}>
-                {trend.isUp ? "+" : "-"}{trend.value}% from last month
-              </p>
-            )}
-          </div>
-          <div className="rounded-full bg-primary/10 p-3 text-primary">
-            <Icon className="h-6 w-6" />
+        <div className="flex items-start justify-between">
+          <div className="space-y-1">
+            <div className={cn(
+              "flex items-center gap-2 text-xs font-medium uppercase tracking-wider opacity-80",
+              isPrimary ? "text-primary-foreground" : "text-muted-foreground"
+            )}>
+              <Icon className="h-4 w-4" />
+              {title}
+            </div>
+            <h3 className="text-3xl font-bold tracking-tight">{value}</h3>
           </div>
         </div>
+        
+        {trend && (
+          <div className={cn(
+            "mt-4 flex items-center gap-2 text-sm font-medium",
+            isPrimary ? "text-primary-foreground/90" : trend.isUp ? "text-green-500" : "text-destructive"
+          )}>
+            {trend.isUp ? <TrendingUp className="h-4 w-4" /> : <TrendingDown className="h-4 w-4" />}
+            <span>{trend.value}%</span>
+            <span className={cn(
+              "text-xs font-normal",
+              isPrimary ? "opacity-70" : "text-muted-foreground"
+            )}>{trend.text || 'from last week'}</span>
+          </div>
+        )}
       </CardContent>
     </Card>
   );

@@ -8,7 +8,7 @@ service cloud.firestore {
      * 
      * Core Philosophy: 
      * This ruleset implements a robust Role-Based Access Control (RBAC) model.
-     * It prioritized performance by using dedicated role collections.
+     * It prioritizes performance by using dedicated role collections and path-based ownership.
      */
 
     // --- HELPER FUNCTIONS ---
@@ -38,10 +38,17 @@ service cloud.firestore {
       return isSignedIn() && exists(/databases/$(database)/documents/doctors/$(request.auth.uid));
     }
 
-    // Staff access helper (any clinical or administrative staff)
+    /**
+     * Staff access helper. 
+     * A user is staff if they have an active document in the central 'users' collection
+     * or if they are explicitly assigned to a role-specific collection.
+     */
     function isStaff() {
-      return isAdmin() || isReceptionist() || isNurse() || isDoctor() || isPharmacist() || isLabTech() || isAccountant() ||
-             (isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)));
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) ||
+        isAdmin() || isReceptionist() || isNurse() || isDoctor() || 
+        isPharmacist() || isLabTech() || isAccountant()
+      );
     }
 
     // --- COLLECTION RULES ---
@@ -55,7 +62,7 @@ service cloud.firestore {
 
     /**
      * @description Role lookup collections. 
-     * Allows isOwner(userId) write for demo bootstrapping purposes.
+     * Allows isOwner(userId) write for bootstrapping purposes.
      */
     match /roles_admin/{userId} { allow read: if isSignedIn(); allow write: if isOwner(userId) || isAdmin(); }
     match /roles_receptionist/{userId} { allow read: if isSignedIn(); allow write: if isOwner(userId) || isAdmin(); }

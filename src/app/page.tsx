@@ -33,14 +33,15 @@ export default function LoginPage() {
       const userCredential = await signInAnonymously(auth);
       const user = userCredential.user;
 
-      // Bootstrap the role for the demo user in Firestore so rules pass
+      // Determine collections based on role
       const roleCollection = role === 'doctor' ? 'doctors' : `roles_${role.replace('-', '_')}`;
       const roleRef = doc(firestore, roleCollection, user.uid);
+      const userRef = doc(firestore, 'users', user.uid);
       
       const roleData = role === 'doctor' ? {
         id: user.uid,
         userId: user.uid,
-        fullName: `Demo ${role.charAt(0).toUpperCase() + role.slice(1).replace('-', ' ')}`,
+        fullName: `Dr. Demo ${role.charAt(0).toUpperCase() + role.slice(1).replace('-', ' ')}`,
         specialization: "General Practice",
         contactNumber: "555-0100",
         createdAt: serverTimestamp(),
@@ -48,30 +49,36 @@ export default function LoginPage() {
       } : {
         id: user.uid,
         role: role,
+        fullName: `Demo ${role.charAt(0).toUpperCase() + role.slice(1).replace('-', ' ')}`,
         createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
       };
 
-      // Bootstrap the user profile
-      const userRef = doc(firestore, 'users', user.uid);
       const userData = {
         id: user.uid,
         email: `${role}@sahetmand.demo`,
-        fullName: `Demo ${role.charAt(0).toUpperCase() + role.slice(1).replace('-', ' ')}`,
+        fullName: roleData.fullName,
         role: role,
         isActive: true,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       };
 
-      // CRITICAL: We MUST await these writes before redirecting
-      // to ensure the security rules find the documents on the next page.
+      /**
+       * CRITICAL BOOTSTRAP:
+       * We MUST await these writes sequentially and ensure they are complete
+       * before the user hits the Dashboard. This ensures security rules find
+       * the staff record during initial data hydration.
+       */
       await setDoc(userRef, userData, { merge: true });
       await setDoc(roleRef, roleData, { merge: true });
 
-      // Redirect to dashboard
+      // Small delay to allow Firestore consistency to settle across the edge
+      await new Promise(resolve => setTimeout(resolve, 500));
+
       router.push('/dashboard');
     } catch (error) {
-      console.error("Login failed:", error);
+      console.error("Critical Login Error:", error);
       setLoading(false);
     }
   };

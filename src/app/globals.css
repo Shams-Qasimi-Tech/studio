@@ -50,3 +50,12 @@
     font-feature-settings: "rlig" 1, "calt" 1;
   }
 }
+
+.font-farsi {
+  font-family: 'Vazirmatn', 'Inter', sans-serif !important;
+}
+
+[dir="rtl"] .font-headline,
+[dir="rtl"] .font-body {
+  font-family: 'Vazirmatn', sans-serif !important;
+}

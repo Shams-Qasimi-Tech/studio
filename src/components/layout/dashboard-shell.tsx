@@ -16,7 +16,8 @@ import {
   Clock,
   Info,
   ChevronRight,
-  UserCircle
+  UserCircle,
+  Globe
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -42,6 +43,7 @@ import { collection, query, orderBy, limit, doc } from 'firebase/firestore';
 import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { useLanguage } from '@/components/language-context';
 
 interface DashboardShellProps {
   children: React.ReactNode;
@@ -55,6 +57,7 @@ interface DashboardShellProps {
 export function DashboardShell({ children, user: displayUser }: DashboardShellProps) {
   const { firestore, auth, user } = useFirebase();
   const router = useRouter();
+  const { language, setLanguage, t } = useLanguage();
   const [globalSearch, setGlobalSearch] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
 
@@ -105,10 +108,14 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
     deleteDocumentNonBlocking(notificationDoc);
   };
 
+  const toggleLanguage = () => {
+    setLanguage(language === 'en' ? 'fa' : 'en');
+  };
+
   return (
-    <div className="flex min-h-screen bg-background">
+    <div className={`flex min-h-screen bg-background ${language === 'fa' ? 'font-farsi' : ''}`}>
       {/* Desktop Sidebar */}
-      <aside className="hidden w-64 border-r bg-sidebar md:block">
+      <aside className={`hidden w-64 border-x bg-sidebar md:block`}>
         <SidebarNav role={displayUser.role} />
       </aside>
 
@@ -123,7 +130,7 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
                   <Menu className="h-6 w-6" />
                 </Button>
               </SheetTrigger>
-              <SheetContent side="left" className="w-64 p-0">
+              <SheetContent side={language === 'fa' ? 'right' : 'left'} className="w-64 p-0">
                 <SidebarNav role={displayUser.role} />
               </SheetContent>
             </Sheet>
@@ -132,11 +139,11 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
               <Popover open={isSearchOpen && globalSearch.length >= 2} onOpenChange={setIsSearchOpen}>
                 <PopoverTrigger asChild>
                   <div className="relative w-full">
-                    <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <Search className={`absolute ${language === 'fa' ? 'right-2.5' : 'left-2.5'} top-2.5 h-4 w-4 text-muted-foreground`} />
                     <Input
                       type="search"
-                      placeholder="Search patients..."
-                      className="pl-8 bg-muted/50"
+                      placeholder={t.searchPatients}
+                      className={`${language === 'fa' ? 'pr-8' : 'pl-8'} bg-muted/50`}
                       value={globalSearch}
                       onChange={(e) => {
                         setGlobalSearch(e.target.value);
@@ -146,9 +153,9 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
                     />
                   </div>
                 </PopoverTrigger>
-                <PopoverContent className="w-80 p-2" align="start" onOpenAutoFocus={(e) => e.preventDefault()}>
+                <PopoverContent className="w-80 p-2" align={language === 'fa' ? 'end' : 'start'} onOpenAutoFocus={(e) => e.preventDefault()}>
                   <div className="space-y-1">
-                    <h5 className="text-[10px] uppercase font-bold text-muted-foreground px-2 py-1 tracking-wider">Patient Results</h5>
+                    <h5 className="text-[10px] uppercase font-bold text-muted-foreground px-2 py-1 tracking-wider">{language === 'fa' ? 'نتایج بیمار' : 'Patient Results'}</h5>
                     {searchResults && searchResults.length > 0 ? (
                       searchResults.map((p) => (
                         <Link 
@@ -162,17 +169,17 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
                         >
                           <div className="flex items-center gap-3">
                             <UserCircle className="h-4 w-4 text-primary" />
-                            <div className="flex flex-col">
+                            <div className="flex flex-col text-start">
                               <span className="text-sm font-medium">{p.fullName}</span>
                               <span className="text-[10px] text-muted-foreground">{p.phoneNumber}</span>
                             </div>
                           </div>
-                          <ChevronRight className="h-3 w-3 text-muted-foreground" />
+                          <ChevronRight className={`h-3 w-3 text-muted-foreground ${language === 'fa' ? 'rotate-180' : ''}`} />
                         </Link>
                       ))
                     ) : (
                       <div className="p-4 text-center text-xs text-muted-foreground">
-                        No matches found for "{globalSearch}"
+                        {language === 'fa' ? `نتیجه‌ای برای "${globalSearch}" یافت نشد` : `No matches found for "${globalSearch}"`}
                       </div>
                     )}
                   </div>
@@ -181,32 +188,37 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
             </div>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 md:gap-4">
+            <Button variant="ghost" size="sm" onClick={toggleLanguage} className="flex items-center gap-2">
+              <Globe className="h-4 w-4" />
+              <span className="text-xs font-semibold">{t.switchLanguage}</span>
+            </Button>
+
             {/* Notifications Bell */}
             <Popover>
               <PopoverTrigger asChild>
                 <Button variant="ghost" size="icon" className="relative h-10 w-10">
                   <Bell className="h-5 w-5" />
                   {unreadCount > 0 && (
-                    <span className="absolute right-2 top-2 h-4 w-4 rounded-full bg-destructive text-[10px] font-bold text-white flex items-center justify-center animate-pulse">
+                    <span className={`absolute ${language === 'fa' ? 'left-2' : 'right-2'} top-2 h-4 w-4 rounded-full bg-destructive text-[10px] font-bold text-white flex items-center justify-center animate-pulse`}>
                       {unreadCount > 9 ? '9+' : unreadCount}
                     </span>
                   )}
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="w-80 p-0" align="end">
+              <PopoverContent className="w-80 p-0" align={language === 'fa' ? 'start' : 'end'}>
                 <div className="p-4 border-b flex items-center justify-between">
-                  <h4 className="font-semibold text-sm">Notifications</h4>
+                  <h4 className="font-semibold text-sm">{t.notifications}</h4>
                   {unreadCount > 0 && (
                     <Badge variant="secondary" className="text-[10px]">
-                      {unreadCount} New
+                      {unreadCount} {language === 'fa' ? 'جدید' : 'New'}
                     </Badge>
                   )}
                 </div>
                 <ScrollArea className="h-[350px]">
                   {isLoadingNotifications ? (
                     <div className="flex items-center justify-center h-20">
-                      <p className="text-xs text-muted-foreground">Syncing alerts...</p>
+                      <p className="text-xs text-muted-foreground">{language === 'fa' ? 'در حال همگام‌سازی...' : 'Syncing alerts...'}</p>
                     </div>
                   ) : notifications && notifications.length > 0 ? (
                     <div className="flex flex-col">
@@ -219,7 +231,7 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
                             <div className="mt-1">
                               <Info className={`h-4 w-4 ${!notif.isRead ? 'text-primary' : 'text-muted-foreground'}`} />
                             </div>
-                            <div className="flex-1 space-y-1">
+                            <div className="flex-1 space-y-1 text-start">
                               <p className={`text-xs leading-tight ${!notif.isRead ? 'font-semibold' : 'text-muted-foreground'}`}>
                                 {notif.message}
                               </p>
@@ -257,15 +269,10 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
                   ) : (
                     <div className="flex flex-col items-center justify-center h-40 text-muted-foreground gap-2">
                       <Bell className="h-8 w-8 opacity-20" />
-                      <p className="text-xs italic">All caught up!</p>
+                      <p className="text-xs italic">{language === 'fa' ? 'تمامی اعلان‌ها خوانده شده است' : 'All caught up!'}</p>
                     </div>
                   )}
                 </ScrollArea>
-                <div className="p-2 border-t text-center">
-                  <Button variant="ghost" size="sm" className="w-full text-xs text-primary" asChild>
-                    <Link href="/settings">Notification Settings</Link>
-                  </Button>
-                </div>
               </PopoverContent>
             </Popover>
             
@@ -278,9 +285,9 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
                   </Avatar>
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent className="w-56" align="end" forceMount>
+              <DropdownMenuContent className="w-56" align={language === 'fa' ? 'start' : 'end'} forceMount>
                 <DropdownMenuLabel className="font-normal">
-                  <div className="flex flex-col space-y-1">
+                  <div className={`flex flex-col space-y-1 ${language === 'fa' ? 'text-right' : ''}`}>
                     <p className="text-sm font-medium leading-none">{displayUser.name}</p>
                     <p className="text-xs leading-none text-muted-foreground">
                       {ROLE_LABELS[displayUser.role]}
@@ -288,22 +295,25 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem asChild>
+                <DropdownMenuItem asChild className={language === 'fa' ? 'flex-row-reverse' : ''}>
                   <Link href="/settings">
-                    <UserIcon className="mr-2 h-4 w-4" />
-                    <span>Profile</span>
+                    <UserIcon className={`${language === 'fa' ? 'ml-2' : 'mr-2'} h-4 w-4`} />
+                    <span>{t.profile}</span>
                   </Link>
                 </DropdownMenuItem>
-                <DropdownMenuItem asChild>
+                <DropdownMenuItem asChild className={language === 'fa' ? 'flex-row-reverse' : ''}>
                   <Link href="/settings">
-                    <Settings className="mr-2 h-4 w-4" />
-                    <span>Settings</span>
+                    <Settings className={`${language === 'fa' ? 'ml-2' : 'mr-2'} h-4 w-4`} />
+                    <span>{t.settings}</span>
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive" onClick={handleLogout}>
-                  <LogOut className="mr-2 h-4 w-4" />
-                  <span>Log out</span>
+                <DropdownMenuItem 
+                  className={`text-destructive focus:bg-destructive/10 focus:text-destructive ${language === 'fa' ? 'flex-row-reverse' : ''}`} 
+                  onClick={handleLogout}
+                >
+                  <LogOut className={`${language === 'fa' ? 'ml-2' : 'mr-2'} h-4 w-4`} />
+                  <span>{t.logout}</span>
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>

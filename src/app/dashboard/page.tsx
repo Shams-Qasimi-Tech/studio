@@ -15,7 +15,6 @@ import {
   UserCheck,
   Microscope,
   Pill,
-  Bed,
   Loader2,
   CalendarCheck,
   Search
@@ -42,6 +41,7 @@ import { Input } from '@/components/ui/input';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { useFirebase, useCollection, useDoc, useMemoFirebase } from '@/firebase';
 import { collection, query, orderBy, limit, doc } from 'firebase/firestore';
+import { useLanguage } from '@/components/language-context';
 
 const revenueData = [
   { name: 'Mon', revenue: 4500 },
@@ -55,6 +55,7 @@ const revenueData = [
 
 export default function Dashboard() {
   const { firestore, user, isUserLoading } = useFirebase();
+  const { t, language } = useLanguage();
   const [activitySearch, setActivitySearch] = useState('');
 
   // Fetch full user profile for display and role verification
@@ -114,15 +115,15 @@ export default function Dashboard() {
     <DashboardShell user={displayUser}>
       <div className="flex flex-col gap-8">
         {/* Welcome Section */}
-        <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight font-headline">Hospital Dashboard</h1>
-            <p className="text-muted-foreground">Real-time overview of medical operations.</p>
+        <div className={`flex flex-col gap-2 md:flex-row md:items-center md:justify-between ${language === 'fa' ? 'md:flex-row-reverse' : ''}`}>
+          <div className={language === 'fa' ? 'text-right' : ''}>
+            <h1 className="text-3xl font-bold tracking-tight font-headline">{t.hospitalDashboard}</h1>
+            <p className="text-muted-foreground">{t.realTimeOverview}</p>
           </div>
           <div className="flex gap-2">
             <Button className="bg-primary hover:bg-primary/90" asChild>
-              <Link href="/appointments">
-                <Calendar className="mr-2 h-4 w-4" /> Book Appointment
+              <Link href="/appointments" className={language === 'fa' ? 'flex-row-reverse' : ''}>
+                <Calendar className={`${language === 'fa' ? 'ml-2' : 'mr-2'} h-4 w-4`} /> {t.bookAppointment}
               </Link>
             </Button>
           </div>
@@ -131,46 +132,46 @@ export default function Dashboard() {
         {/* Stats Grid */}
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           <StatsCard 
-            title="Total Patients" 
+            title={t.totalPatients} 
             value={isLoadingPatients ? "..." : (patients?.length || 0)} 
             icon={Users} 
-            description="Active Firestore records"
+            description={t.activeRecords}
           />
           <StatsCard 
-            title="Total Doctors" 
+            title={t.totalDoctors} 
             value={isLoadingDoctors ? "..." : (doctors?.length || 0)} 
             icon={Activity} 
-            description="Medical staff count"
+            description={t.medicalStaffCount}
           />
           <StatsCard 
-            title="Appointments" 
+            title={t.appointments} 
             value={isLoadingAppointments ? "..." : (appointments?.length || 0)} 
             icon={CalendarCheck} 
-            description="Total scheduled visits"
+            description={language === 'fa' ? 'تعداد کل نوبت‌ها' : 'Total scheduled visits'}
           />
           <StatsCard 
-            title="Today's Revenue" 
-            value="$12,450" 
+            title={language === 'fa' ? 'درآمد امروز' : "Today's Revenue"} 
+            value={language === 'fa' ? '۱۲,۴۵۰ دلار' : "$12,450"} 
             icon={CreditCard} 
             trend={{ value: 4, isUp: true }}
-            description="Payments processed"
+            description={language === 'fa' ? 'پرداختی‌های پردازش شده' : 'Payments processed'}
           />
         </div>
 
         {/* Charts and Tables */}
         <div className="grid gap-6 lg:grid-cols-7">
           <Card className="lg:col-span-4">
-            <CardHeader>
-              <CardTitle className="font-headline">Revenue Summary</CardTitle>
-              <CardDescription>Daily revenue trends for the current week.</CardDescription>
+            <CardHeader className={language === 'fa' ? 'text-right' : ''}>
+              <CardTitle className="font-headline">{language === 'fa' ? 'خلاصه درآمد' : 'Revenue Summary'}</CardTitle>
+              <CardDescription>{language === 'fa' ? 'روندهای درآمد روزانه برای هفته جاری.' : 'Daily revenue trends for the current week.'}</CardDescription>
             </CardHeader>
             <CardContent>
               <div className="h-[300px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={revenueData}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--muted))" />
-                    <XAxis dataKey="name" axisLine={false} tickLine={false} />
-                    <YAxis axisLine={false} tickLine={false} tickFormatter={(value) => `$${value}`} />
+                    <XAxis dataKey="name" axisLine={false} tickLine={false} orientation={language === 'fa' ? 'top' : 'bottom'} />
+                    <YAxis axisLine={false} tickLine={false} tickFormatter={(value) => `$${value}`} orientation={language === 'fa' ? 'right' : 'left'} />
                     <Tooltip 
                       contentStyle={{ backgroundColor: 'hsl(var(--card))', borderRadius: '8px', border: '1px solid hsl(var(--border))' }}
                       cursor={{ fill: 'hsl(var(--muted))', opacity: 0.4 }}
@@ -183,68 +184,54 @@ export default function Dashboard() {
           </Card>
 
           <Card className="lg:col-span-3">
-            <CardHeader>
-              <CardTitle className="font-headline">Quick Actions</CardTitle>
-              <CardDescription>Common tasks for your role.</CardDescription>
+            <CardHeader className={language === 'fa' ? 'text-right' : ''}>
+              <CardTitle className="font-headline">{language === 'fa' ? 'دسترسی سریع' : 'Quick Actions'}</CardTitle>
+              <CardDescription>{language === 'fa' ? 'وظایف رایج بر اساس نقش شما.' : 'Common tasks for your role.'}</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-3">
-              <Button variant="outline" className="justify-between" asChild>
+              <Button variant="outline" className={`justify-between ${language === 'fa' ? 'flex-row-reverse' : ''}`} asChild>
                 <Link href="/patients">
-                  <span className="flex items-center gap-3">
+                  <span className={`flex items-center gap-3 ${language === 'fa' ? 'flex-row-reverse' : ''}`}>
                     <UserCheck className="h-5 w-5 text-primary" />
-                    Register New Patient
+                    {language === 'fa' ? 'ثبت بیمار جدید' : 'Register New Patient'}
                   </span>
-                  <ArrowRight className="h-4 w-4" />
+                  <ArrowRight className={`h-4 w-4 ${language === 'fa' ? 'rotate-180' : ''}`} />
                 </Link>
               </Button>
-              <Button variant="outline" className="justify-between" asChild>
+              <Button variant="outline" className={`justify-between ${language === 'fa' ? 'flex-row-reverse' : ''}`} asChild>
                 <Link href="/laboratory">
-                  <span className="flex items-center gap-3">
+                  <span className={`flex items-center gap-3 ${language === 'fa' ? 'flex-row-reverse' : ''}`}>
                     <Microscope className="h-5 w-5 text-primary" />
-                    View Lab Results
+                    {language === 'fa' ? 'مشاهده نتایج آزمایشگاه' : 'View Lab Results'}
                   </span>
-                  <ArrowRight className="h-4 w-4" />
+                  <ArrowRight className={`h-4 w-4 ${language === 'fa' ? 'rotate-180' : ''}`} />
                 </Link>
               </Button>
-              <Button variant="outline" className="justify-between" asChild>
+              <Button variant="outline" className={`justify-between ${language === 'fa' ? 'flex-row-reverse' : ''}`} asChild>
                 <Link href="/pharmacy">
-                  <span className="flex items-center gap-3">
+                  <span className={`flex items-center gap-3 ${language === 'fa' ? 'flex-row-reverse' : ''}`}>
                     <Pill className="h-5 w-5 text-primary" />
-                    Pharmacy Inventory
+                    {language === 'fa' ? 'موجودی داروخانه' : 'Pharmacy Inventory'}
                   </span>
-                  <ArrowRight className="h-4 w-4" />
+                  <ArrowRight className={`h-4 w-4 ${language === 'fa' ? 'rotate-180' : ''}`} />
                 </Link>
               </Button>
-              <div className="mt-4 p-4 rounded-lg bg-primary/5 border border-primary/10">
-                <div className="flex items-center justify-between mb-2">
-                  <h4 className="text-sm font-semibold text-primary flex items-center gap-2">
-                    <Activity className="h-4 w-4" /> Medical Term Explainer
-                  </h4>
-                </div>
-                <p className="text-xs text-muted-foreground mb-3">
-                  AI-powered tool for patient communication.
-                </p>
-                <div className="flex items-center gap-2">
-                  <Badge variant="secondary" className="text-[10px]">Tachycardia</Badge>
-                  <AIExplainerTool term="Tachycardia" inline />
-                </div>
-              </div>
             </CardContent>
           </Card>
         </div>
 
         {/* Recent Appointments */}
         <Card>
-          <CardHeader className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-              <CardTitle className="font-headline text-xl">Recent Activity</CardTitle>
-              <CardDescription>Newly created appointments across the hospital.</CardDescription>
+          <CardHeader className={`flex flex-col md:flex-row md:items-center justify-between gap-4 ${language === 'fa' ? 'md:flex-row-reverse' : ''}`}>
+            <div className={language === 'fa' ? 'text-right' : ''}>
+              <CardTitle className="font-headline text-xl">{language === 'fa' ? 'فعالیت‌های اخیر' : 'Recent Activity'}</CardTitle>
+              <CardDescription>{language === 'fa' ? 'نوبت‌های جدید ایجاد شده در کل بیمارستان.' : 'Newly created appointments across the hospital.'}</CardDescription>
             </div>
             <div className="relative w-full md:w-64">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Search className={`absolute ${language === 'fa' ? 'right-2.5' : 'left-2.5'} top-2.5 h-4 w-4 text-muted-foreground`} />
               <Input 
-                placeholder="Search activity..." 
-                className="pl-8 h-9" 
+                placeholder={language === 'fa' ? 'جستجوی فعالیت...' : "Search activity..."} 
+                className={`${language === 'fa' ? 'pr-8 text-right' : 'pl-8'} h-9`} 
                 value={activitySearch}
                 onChange={(e) => setActivitySearch(e.target.value)}
               />
@@ -253,13 +240,13 @@ export default function Dashboard() {
           <CardContent>
             <Table>
               <TableHeader>
-                <TableRow>
-                  <TableHead>Patient</TableHead>
-                  <TableHead>Doctor</TableHead>
-                  <TableHead>Time</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Action</TableHead>
+                <TableRow className={language === 'fa' ? 'flex-row-reverse' : ''}>
+                  <TableHead className={language === 'fa' ? 'text-right' : ''}>{language === 'fa' ? 'بیمار' : 'Patient'}</TableHead>
+                  <TableHead className={language === 'fa' ? 'text-right' : ''}>{language === 'fa' ? 'پزشک' : 'Doctor'}</TableHead>
+                  <TableHead className={language === 'fa' ? 'text-right' : ''}>{language === 'fa' ? 'زمان' : 'Time'}</TableHead>
+                  <TableHead className={language === 'fa' ? 'text-right' : ''}>{language === 'fa' ? 'نوع' : 'Type'}</TableHead>
+                  <TableHead className={language === 'fa' ? 'text-right' : ''}>{language === 'fa' ? 'وضعیت' : 'Status'}</TableHead>
+                  <TableHead className={language === 'fa' ? 'text-left' : 'text-right'}>{language === 'fa' ? 'عملیات' : 'Action'}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -271,28 +258,28 @@ export default function Dashboard() {
                   </TableRow>
                 ) : filteredAppointments.length > 0 ? (
                   filteredAppointments.map((appt) => (
-                    <TableRow key={appt.id}>
-                      <TableCell className="font-medium">{appt.patientName}</TableCell>
-                      <TableCell>{appt.doctorName}</TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
+                    <TableRow key={appt.id} className={language === 'fa' ? 'flex-row-reverse' : ''}>
+                      <TableCell className={`font-medium ${language === 'fa' ? 'text-right' : ''}`}>{appt.patientName}</TableCell>
+                      <TableCell className={language === 'fa' ? 'text-right' : ''}>{appt.doctorName}</TableCell>
+                      <TableCell className={language === 'fa' ? 'text-right' : ''}>
+                        <div className={`flex items-center gap-2 ${language === 'fa' ? 'flex-row-reverse' : ''}`}>
                           <Clock className="h-4 w-4 text-muted-foreground" />
                           {appt.appointmentDateTime ? new Date(appt.appointmentDateTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'N/A'}
                         </div>
                       </TableCell>
-                      <TableCell>
+                      <TableCell className={language === 'fa' ? 'text-right' : ''}>
                         <Badge variant="outline" className="text-[10px] font-normal">
-                          {appt.type || 'Checkup'}
+                          {appt.type || (language === 'fa' ? 'چکاپ' : 'Checkup')}
                         </Badge>
                       </TableCell>
-                      <TableCell>
+                      <TableCell className={language === 'fa' ? 'text-right' : ''}>
                         <Badge variant={appt.status === 'Confirmed' ? 'default' : appt.status === 'Pending' ? 'secondary' : 'outline'}>
                           {appt.status}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className={language === 'fa' ? 'text-left' : 'text-right'}>
                         <Button variant="ghost" size="sm" asChild>
-                          <Link href="/appointments">Details</Link>
+                          <Link href="/appointments">{language === 'fa' ? 'جزئیات' : 'Details'}</Link>
                         </Button>
                       </TableCell>
                     </TableRow>
@@ -300,7 +287,7 @@ export default function Dashboard() {
                 ) : (
                   <TableRow>
                     <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">
-                      No activity found matching your search.
+                      {language === 'fa' ? 'فعالیتی یافت نشد.' : 'No activity found matching your search.'}
                     </TableCell>
                   </TableRow>
                 )}

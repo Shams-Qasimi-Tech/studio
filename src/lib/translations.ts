@@ -3,7 +3,7 @@ export type Language = 'en' | 'fa';
 
 export const translations = {
   en: {
-    appName: 'HealthSphere',
+    appName: 'SahetMand',
     dashboard: 'Dashboard',
     patients: 'Patients',
     doctors: 'Doctors',
@@ -31,7 +31,7 @@ export const translations = {
     dir: 'ltr' as const
   },
   fa: {
-    appName: 'هلث‌اسفیر',
+    appName: 'صحت‌مند',
     dashboard: 'داشبورد',
     patients: 'بیماران',
     doctors: 'پزشکان',

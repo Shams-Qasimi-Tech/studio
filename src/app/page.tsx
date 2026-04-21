@@ -55,7 +55,7 @@ export default function LoginPage() {
       const userRef = doc(firestore, 'users', user.uid);
       const userData = {
         id: user.uid,
-        email: `${role}@healthsphere.demo`,
+        email: `${role}@sahetmand.demo`,
         fullName: `Demo ${role.charAt(0).toUpperCase() + role.slice(1).replace('-', ' ')}`,
         role: role,
         isActive: true,
@@ -65,7 +65,6 @@ export default function LoginPage() {
 
       // CRITICAL: We MUST await these writes before redirecting
       // to ensure the security rules find the documents on the next page.
-      // This is essential to prevent "Missing or insufficient permissions" errors.
       await setDoc(userRef, userData, { merge: true });
       await setDoc(roleRef, roleData, { merge: true });
 
@@ -84,7 +83,7 @@ export default function LoginPage() {
           <div className="rounded-2xl bg-primary p-3 shadow-lg shadow-primary/20">
             <Activity className="h-10 w-10 text-primary-foreground" />
           </div>
-          <h1 className="text-4xl font-extrabold tracking-tight text-primary font-headline">HealthSphere EHR</h1>
+          <h1 className="text-4xl font-extrabold tracking-tight text-primary font-headline">SahetMand EHR</h1>
           <p className="text-muted-foreground">Integrated Hospital Management Platform</p>
         </div>
 
@@ -101,7 +100,7 @@ export default function LoginPage() {
                   <Mail className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                   <Input 
                     id="email" 
-                    placeholder="name@hospital.com" 
+                    placeholder="name@sahetmand.com" 
                     type="email" 
                     required 
                     className="pl-10"
@@ -173,7 +172,7 @@ export default function LoginPage() {
         </Card>
 
         <div className="text-center text-sm text-muted-foreground">
-          &copy; 2026 HealthSphere Medical Solutions. All rights reserved.
+          &copy; 2026 SahetMand Medical Solutions. All rights reserved.
         </div>
       </div>
     </div>

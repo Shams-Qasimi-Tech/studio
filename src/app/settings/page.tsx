@@ -45,7 +45,7 @@ export default function SettingsPage() {
     fullName: '',
     phoneNumber: '',
     address: '',
-    hospitalName: 'HealthSphere General Hospital',
+    hospitalName: 'SahetMand General Hospital',
     timezone: 'UTC-5 (Eastern Time)'
   });
 
@@ -149,7 +149,7 @@ export default function SettingsPage() {
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="email">Email Address</Label>
-                      <Input id="email" value={user?.email || 'demo@healthsphere.demo'} disabled className="bg-muted" />
+                      <Input id="email" value={user?.email || 'demo@sahetmand.demo'} disabled className="bg-muted" />
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="phone">Phone Number</Label>
@@ -190,7 +190,7 @@ export default function SettingsPage() {
               <CardHeader>
                 <CardTitle className="font-headline">Hospital Configuration</CardTitle>
                 <CardDescription>
-                  Global settings for the HealthSphere instance.
+                  Global settings for the SahetMand instance.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">

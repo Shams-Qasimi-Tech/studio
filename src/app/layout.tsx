@@ -6,7 +6,7 @@ import { FirebaseClientProvider } from '@/firebase/client-provider';
 import { LanguageProvider } from '@/components/language-context';
 
 export const metadata: Metadata = {
-  title: 'HealthSphere EHR - Hospital Management System',
+  title: 'SahetMand EHR - Hospital Management System',
   description: 'Modern and secure hospital management system built with Next.js and Firebase',
 };
 

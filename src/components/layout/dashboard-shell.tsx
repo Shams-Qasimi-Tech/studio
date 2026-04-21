@@ -29,7 +29,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { useFirebase, useCollection, useMemoFirebase } from '@/firebase';
 import { signOut } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
@@ -107,6 +107,9 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
                 </Button>
               </SheetTrigger>
               <SheetContent side={language === 'fa' ? 'right' : 'left'} className="w-64 p-0">
+                <SheetHeader className="sr-only">
+                  <SheetTitle>{language === 'fa' ? 'منوی ناوبری' : 'Navigation Menu'}</SheetTitle>
+                </SheetHeader>
                 <SidebarNav role={displayUser.role} />
               </SheetContent>
             </Sheet>

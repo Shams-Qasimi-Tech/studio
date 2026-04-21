@@ -30,10 +30,10 @@ import {
 } from "@/components/ui/popover";
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
-import { useFirebase, useCollection, useMemoFirebase, updateDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase';
+import { useFirebase, useCollection, useMemoFirebase } from '@/firebase';
 import { signOut } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
-import { collection, query, orderBy, limit, doc } from 'firebase/firestore';
+import { collection, query, orderBy, limit } from 'firebase/firestore';
 import Link from 'next/link';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useLanguage } from '@/components/language-context';
@@ -93,16 +93,16 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
 
   return (
     <div className={`flex min-h-screen bg-[#F8FAFC] ${language === 'fa' ? 'font-farsi' : ''}`}>
-      <aside className={`hidden w-64 border-r bg-white md:block`}>
+      <aside className="hidden w-64 border-r bg-white lg:block">
         <SidebarNav role={displayUser.role} />
       </aside>
 
       <div className="flex flex-1 flex-col overflow-hidden">
-        <header className="flex h-20 items-center justify-between bg-white px-8">
-          <div className="flex flex-1 items-center gap-4">
+        <header className="flex h-16 md:h-20 items-center justify-between bg-white px-4 md:px-8 border-b lg:border-none">
+          <div className="flex items-center gap-2 md:gap-4 flex-1">
             <Sheet>
               <SheetTrigger asChild>
-                <Button variant="ghost" size="icon" className="md:hidden">
+                <Button variant="ghost" size="icon" className="lg:hidden">
                   <Menu className="h-6 w-6" />
                 </Button>
               </SheetTrigger>
@@ -111,7 +111,7 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
               </SheetContent>
             </Sheet>
             
-            <div className="relative w-full max-w-md">
+            <div className="relative w-full max-w-[200px] md:max-w-md hidden sm:block">
               <Popover open={isSearchOpen && globalSearch.length >= 2} onOpenChange={setIsSearchOpen}>
                 <PopoverTrigger asChild>
                   <div className="relative w-full">
@@ -119,7 +119,7 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
                     <Input
                       type="search"
                       placeholder={t.searchPatients}
-                      className={`${language === 'fa' ? 'pr-12' : 'pl-12'} h-12 bg-[#F1F5F9] border-none rounded-full`}
+                      className={`${language === 'fa' ? 'pr-10 md:pr-12' : 'pl-10 md:pl-12'} h-10 md:h-12 bg-[#F1F5F9] border-none rounded-full text-sm`}
                       value={globalSearch}
                       onChange={(e) => {
                         setGlobalSearch(e.target.value);
@@ -164,13 +164,13 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
             </div>
           </div>
 
-          <div className="flex items-center gap-6">
+          <div className="flex items-center gap-2 md:gap-6">
             <Popover>
               <PopoverTrigger asChild>
-                <Button variant="ghost" size="icon" className="relative h-12 w-12 rounded-full bg-[#F1F5F9]">
-                  <Bell className="h-5 w-5 text-primary" />
+                <Button variant="ghost" size="icon" className="relative h-10 w-10 md:h-12 md:w-12 rounded-full bg-[#F1F5F9]">
+                  <Bell className="h-4 w-4 md:h-5 md:w-5 text-primary" />
                   {unreadCount > 0 && (
-                    <span className={`absolute ${language === 'fa' ? 'left-2' : 'right-2'} top-2 h-4 w-4 rounded-full bg-destructive text-[10px] font-bold text-white flex items-center justify-center`}>
+                    <span className={`absolute ${language === 'fa' ? 'left-1' : 'right-1'} top-1 h-4 w-4 rounded-full bg-destructive text-[10px] font-bold text-white flex items-center justify-center`}>
                       {unreadCount > 9 ? '9+' : unreadCount}
                     </span>
                   )}
@@ -194,27 +194,34 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
               </PopoverContent>
             </Popover>
 
-            <Button variant="ghost" onClick={toggleLanguage} className="flex items-center gap-2 h-10 px-4 rounded-full bg-[#F1F5F9]">
-              <span className="text-xl">{language === 'en' ? '🇬🇧' : '🇮🇷'}</span>
-              <span className="text-sm font-semibold">{language === 'en' ? 'English' : 'Farsi'}</span>
-              <ChevronDown className="h-4 w-4 opacity-50" />
+            <Button variant="ghost" onClick={toggleLanguage} className="flex items-center gap-2 h-10 px-3 md:px-4 rounded-full bg-[#F1F5F9]">
+              <span className="text-lg md:text-xl">{language === 'en' ? '🇬🇧' : '🇮🇷'}</span>
+              <span className="text-xs md:text-sm font-semibold hidden xs:inline-block">{language === 'en' ? 'EN' : 'FA'}</span>
+              <ChevronDown className="h-3 w-3 md:h-4 md:w-4 opacity-50" />
             </Button>
             
-            <div className="flex items-center gap-3">
-              <div className={`flex flex-col ${language === 'fa' ? 'text-left' : 'text-right'}`}>
-                <span className="text-sm font-bold">{displayUser.name}</span>
-                <span className="text-xs text-muted-foreground font-medium">{ROLE_LABELS[displayUser.role]}</span>
+            <div className="flex items-center gap-2 md:gap-3">
+              <div className={`hidden md:flex flex-col ${language === 'fa' ? 'text-left' : 'text-right'}`}>
+                <span className="text-sm font-bold truncate max-w-[100px]">{displayUser.name}</span>
+                <span className="text-[10px] text-muted-foreground font-medium">{ROLE_LABELS[displayUser.role]}</span>
               </div>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" className="relative h-12 w-12 rounded-full p-0">
-                    <Avatar className="h-12 w-12 border-2 border-white shadow-sm">
+                  <Button variant="ghost" className="relative h-10 w-10 md:h-12 md:w-12 rounded-full p-0">
+                    <Avatar className="h-10 w-10 md:h-12 md:w-12 border-2 border-white shadow-sm">
                       <AvatarImage src={displayUser.avatar} alt={displayUser.name} />
                       <AvatarFallback>{displayUser.name.charAt(0)}</AvatarFallback>
                     </Avatar>
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent className="w-56" align="end">
+                  <DropdownMenuLabel className="md:hidden">
+                    <div className="flex flex-col">
+                      <span className="text-sm font-bold">{displayUser.name}</span>
+                      <span className="text-xs text-muted-foreground">{ROLE_LABELS[displayUser.role]}</span>
+                    </div>
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator className="md:hidden" />
                   <DropdownMenuItem asChild>
                     <Link href="/settings" className="flex items-center">
                       <UserIcon className="mr-2 h-4 w-4" /> <span>{t.profile}</span>
@@ -230,7 +237,7 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-8">
+        <main className="flex-1 overflow-y-auto p-4 md:p-8">
           {children}
         </main>
       </div>

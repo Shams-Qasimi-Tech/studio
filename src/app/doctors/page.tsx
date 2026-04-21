@@ -21,7 +21,8 @@ import {
   Stethoscope,
   MoreVertical,
   Search,
-  Loader2
+  Loader2,
+  Image as ImageIcon
 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import {
@@ -67,7 +68,8 @@ export default function DoctorsPage() {
     specialty: '',
     email: '',
     phone: '',
-    availability: ''
+    availability: '',
+    photoUrl: ''
   });
 
   const handleInputChange = (field: string, value: string) => {
@@ -86,6 +88,7 @@ export default function DoctorsPage() {
       contactNumber: formData.phone,
       userId: `demo-user-${Math.random().toString(36).substr(2, 9)}`, // satisfying schema requirement
       bio: `Professional in ${formData.specialty} with availability: ${formData.availability}`,
+      photoUrl: formData.photoUrl || '',
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     };
@@ -99,7 +102,8 @@ export default function DoctorsPage() {
           specialty: '',
           email: '',
           phone: '',
-          availability: ''
+          availability: '',
+          photoUrl: ''
         });
         toast({
           title: "Doctor Registered",
@@ -199,6 +203,19 @@ export default function DoctorsPage() {
                       onChange={(e) => handleInputChange('availability', e.target.value)}
                     />
                   </div>
+                  <div className="grid grid-cols-4 items-center gap-4">
+                    <Label htmlFor="photoUrl" className="text-right">Photo URL</Label>
+                    <div className="col-span-3 relative">
+                      <ImageIcon className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                      <Input 
+                        id="photoUrl" 
+                        placeholder="https://example.com/photo.jpg" 
+                        className="pl-10"
+                        value={formData.photoUrl}
+                        onChange={(e) => handleInputChange('photoUrl', e.target.value)}
+                      />
+                    </div>
+                  </div>
                 </div>
                 <DialogFooter>
                   <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>Cancel</Button>
@@ -240,7 +257,10 @@ export default function DoctorsPage() {
                 <CardHeader className="pb-4">
                   <div className="flex items-start justify-between">
                     <Avatar className="h-16 w-16 border-2 border-primary/20">
-                      <AvatarImage src={`https://picsum.photos/seed/${doc.id}/200/200`} alt={doc.fullName} />
+                      <AvatarImage 
+                        src={doc.photoUrl || `https://picsum.photos/seed/${doc.id}/200/200`} 
+                        alt={doc.fullName} 
+                      />
                       <AvatarFallback>{doc.fullName?.split(' ').pop()?.[0]}</AvatarFallback>
                     </Avatar>
                     <Button variant="ghost" size="icon">

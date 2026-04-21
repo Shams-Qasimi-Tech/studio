@@ -1,3 +1,4 @@
+
 {
   "entities": {
     "User": {
@@ -162,6 +163,11 @@
         "bio": {
           "type": "string",
           "description": "A brief biographical summary or professional statement for the doctor."
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "URL to the doctor's profile photo.",
+          "format": "uri"
         },
         "createdAt": {
           "type": "string",

@@ -6,24 +6,18 @@ import { DashboardShell } from '@/components/layout/dashboard-shell';
 import { StatsCard } from '@/components/dashboard/stats-card';
 import { 
   Users, 
-  Calendar, 
   Activity, 
   CreditCard, 
-  Clock, 
   ArrowRight,
-  UserCheck,
-  Microscope,
-  Pill,
   Loader2,
   CalendarCheck,
-  Search,
-  MoreVertical,
   ChevronRight,
   Bed,
   Home,
   UserPlus,
   Flame,
-  Stethoscope
+  Stethoscope,
+  MoreVertical
 } from 'lucide-react';
 import { 
   Card, 
@@ -33,7 +27,6 @@ import {
   CardDescription 
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { AIExplainerTool } from '@/components/ai-explainer-tool';
 import { 
   Table, 
   TableBody, 
@@ -43,11 +36,10 @@ import {
   TableRow 
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
-  LineChart, Line, PieChart, Pie, Cell, RadialBarChart, RadialBar, Legend
+  LineChart, Line, RadialBarChart, RadialBar
 } from 'recharts';
 import { useFirebase, useCollection, useDoc, useMemoFirebase } from '@/firebase';
 import { collection, query, orderBy, limit, doc } from 'firebase/firestore';
@@ -174,7 +166,7 @@ export default function Dashboard() {
                       <AvatarImage src={`https://picsum.photos/seed/${appt.id}/100/100`} />
                       <AvatarFallback>{appt.doctorName?.[0]}</AvatarFallback>
                     </Avatar>
-                    <div className="flex flex-col">
+                    <div className="flex flex-col text-start">
                       <span className="text-sm font-bold">{appt.doctorName || 'Dr Mamun'}</span>
                       <span className="text-xs text-muted-foreground">{appt.type || 'Psychiatrist'}</span>
                     </div>
@@ -276,7 +268,7 @@ export default function Dashboard() {
                     <div className="h-8 w-8 rounded-lg bg-primary flex items-center justify-center text-white shrink-0">
                       <Activity className="h-4 w-4" />
                     </div>
-                    <div className="space-y-1">
+                    <div className="space-y-1 text-start">
                       <p className="text-xs font-semibold leading-tight">A shower broken in room number 135...</p>
                       <div className="flex items-center justify-between">
                         <span className="text-[10px] text-muted-foreground">1 minute ago</span>
@@ -306,7 +298,7 @@ export default function Dashboard() {
                       <AvatarImage src={`https://picsum.photos/seed/${doc.id}/100/100`} />
                       <AvatarFallback>{doc.fullName?.[0]}</AvatarFallback>
                     </Avatar>
-                    <div className="flex flex-col">
+                    <div className="flex flex-col text-start">
                       <span className="text-xs font-bold">{doc.fullName || 'Dr Mamun'}</span>
                       <span className="text-[10px] text-muted-foreground">{doc.specialization || 'Psychiatrist'}</span>
                     </div>

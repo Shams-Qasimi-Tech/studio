@@ -9,14 +9,8 @@ import {
   Menu, 
   LogOut,
   User as UserIcon,
-  Settings,
-  Check,
-  Trash2,
-  Clock,
-  Info,
   ChevronRight,
   UserCircle,
-  Globe,
   ChevronDown
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -34,14 +28,13 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { useFirebase, useCollection, useMemoFirebase, updateDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase';
 import { signOut } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
 import { collection, query, orderBy, limit, doc } from 'firebase/firestore';
 import Link from 'next/link';
-import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useLanguage } from '@/components/language-context';
 
@@ -71,7 +64,7 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
     return query(notificationsRef, orderBy('createdAt', 'desc'), limit(10));
   }, [notificationsRef]);
 
-  const { data: notifications, isLoading: isLoadingNotifications } = useCollection(notificationsQuery);
+  const { data: notifications } = useCollection(notificationsQuery);
   const unreadCount = notifications?.filter(n => !n.isRead).length || 0;
 
   const patientsRef = useMemoFirebase(() => {
@@ -92,18 +85,6 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
     } catch (error) {
       console.error("Logout failed:", error);
     }
-  };
-
-  const markAsRead = (notificationId: string) => {
-    if (!firestore || !user) return;
-    const notificationDoc = doc(firestore, 'users', user.uid, 'notifications', notificationId);
-    updateDocumentNonBlocking(notificationDoc, { isRead: true });
-  };
-
-  const deleteNotification = (notificationId: string) => {
-    if (!firestore || !user) return;
-    const notificationDoc = doc(firestore, 'users', user.uid, 'notifications', notificationId);
-    deleteDocumentNonBlocking(notificationDoc);
   };
 
   const toggleLanguage = () => {
@@ -202,7 +183,7 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
                 <ScrollArea className="h-[350px]">
                   {notifications?.length ? notifications.map((notif) => (
                     <div key={notif.id} className="p-4 border-b group hover:bg-muted/50">
-                      <p className="text-xs font-medium">{notif.message}</p>
+                      <p className="text-xs font-medium text-start">{notif.message}</p>
                     </div>
                   )) : (
                     <div className="p-8 text-center text-xs text-muted-foreground italic">
@@ -220,7 +201,7 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
             </Button>
             
             <div className="flex items-center gap-3">
-              <div className="flex flex-col text-right">
+              <div className={`flex flex-col ${language === 'fa' ? 'text-left' : 'text-right'}`}>
                 <span className="text-sm font-bold">{displayUser.name}</span>
                 <span className="text-xs text-muted-foreground font-medium">{ROLE_LABELS[displayUser.role]}</span>
               </div>

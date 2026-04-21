@@ -2,7 +2,7 @@
 "use client"
 
 import React, { useState, useEffect, useRef } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams, useRouter } from 'next/navigation';
 import { DashboardShell } from '@/components/layout/dashboard-shell';
 import { 
   Card, 
@@ -33,7 +33,8 @@ import {
   Globe,
   Clock,
   Moon,
-  Sun
+  Sun,
+  ChevronLeft
 } from 'lucide-react';
 import { useFirebase, useDoc, useMemoFirebase, setDocumentNonBlocking } from '@/firebase';
 import { doc, serverTimestamp } from 'firebase/firestore';
@@ -46,6 +47,7 @@ export default function SettingsPage() {
   const { toast } = useToast();
   const { theme, toggleTheme } = useTheme();
   const searchParams = useSearchParams();
+  const router = useRouter();
   const hasInitialized = useRef(false);
   
   const [activeTab, setActiveTab] = useState(searchParams.get('tab') || 'profile');
@@ -133,9 +135,20 @@ export default function SettingsPage() {
   return (
     <DashboardShell user={displayUser}>
       <div className="flex flex-col gap-6">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight font-headline">Settings</h1>
-          <p className="text-muted-foreground">Manage your account preferences and system configuration.</p>
+        <div className="flex flex-col gap-4">
+          <Button 
+            variant="ghost" 
+            size="sm" 
+            className="w-fit -ml-2 text-muted-foreground hover:text-primary"
+            onClick={() => router.back()}
+          >
+            <ChevronLeft className="mr-2 h-4 w-4" /> Back to Previous Page
+          </Button>
+          
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight font-headline">Settings</h1>
+            <p className="text-muted-foreground">Manage your account preferences and system configuration.</p>
+          </div>
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">

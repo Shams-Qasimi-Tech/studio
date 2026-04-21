@@ -34,7 +34,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/avatar';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { useFirebase, useCollection, useMemoFirebase, updateDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase';
 import { signOut } from 'firebase/auth';
@@ -187,7 +187,7 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
             <Popover>
               <PopoverTrigger asChild>
                 <Button variant="ghost" size="icon" className="relative h-12 w-12 rounded-full bg-[#F1F5F9]">
-                  <Bell className="h-5 w-5 text-blue-600" />
+                  <Bell className="h-5 w-5 text-primary" />
                   {unreadCount > 0 && (
                     <span className={`absolute ${language === 'fa' ? 'left-2' : 'right-2'} top-2 h-4 w-4 rounded-full bg-destructive text-[10px] font-bold text-white flex items-center justify-center`}>
                       {unreadCount > 9 ? '9+' : unreadCount}
@@ -200,11 +200,15 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
                   <h4 className="font-semibold text-sm">{t.notifications}</h4>
                 </div>
                 <ScrollArea className="h-[350px]">
-                  {notifications?.map((notif) => (
+                  {notifications?.length ? notifications.map((notif) => (
                     <div key={notif.id} className="p-4 border-b group hover:bg-muted/50">
                       <p className="text-xs font-medium">{notif.message}</p>
                     </div>
-                  ))}
+                  )) : (
+                    <div className="p-8 text-center text-xs text-muted-foreground italic">
+                      No notifications yet
+                    </div>
+                  )}
                 </ScrollArea>
               </PopoverContent>
             </Popover>

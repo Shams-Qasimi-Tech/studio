@@ -44,7 +44,7 @@ import {
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/avatar';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
   LineChart, Line, PieChart, Pie, Cell, RadialBarChart, RadialBar, Legend
@@ -64,14 +64,14 @@ const caseData = [
 ];
 
 const deptData = [
-  { name: 'Cardiology', value: 60, fill: '#3B82F6' },
+  { name: 'Cardiology', value: 60, fill: '#2ECC71' },
   { name: 'Neurology', value: 30, fill: '#F59E0B' },
-  { name: 'Dermatology', value: 10, fill: '#3B82F6' },
+  { name: 'Dermatology', value: 10, fill: '#2ECC71' },
 ];
 
 const roomAvailability = [
   { name: 'General Ward', count: 56, icon: Bed, color: 'text-purple-500' },
-  { name: 'Private Room', count: 45, icon: Home, color: 'text-blue-500' },
+  { name: 'Private Room', count: 45, icon: Home, color: 'text-emerald-500' },
   { name: 'Semi-private', count: 32, icon: UserPlus, color: 'text-yellow-500' },
   { name: 'Emergency Room', count: 12, icon: Flame, color: 'text-red-500' },
   { name: 'ICU', count: 10, icon: Activity, color: 'text-green-500' },
@@ -243,7 +243,7 @@ export default function Dashboard() {
           <Card className="lg:col-span-6 border-none shadow-sm">
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle className="text-lg font-bold">Reported Cases</CardTitle>
-              <Badge variant="outline" className="text-[10px] bg-[#EEF2FF] text-blue-600 border-none px-4 h-8 rounded-lg flex items-center gap-2">
+              <Badge variant="outline" className="text-[10px] bg-primary/10 text-primary border-none px-4 h-8 rounded-lg flex items-center gap-2">
                 Neurology <ChevronRight className="h-3 w-3 rotate-90" />
               </Badge>
             </CardHeader>
@@ -255,7 +255,7 @@ export default function Dashboard() {
                     <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10 }} />
                     <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10 }} />
                     <Tooltip />
-                    <Line type="monotone" dataKey="positive" stroke="#3B82F6" strokeWidth={3} dot={false} />
+                    <Line type="monotone" dataKey="positive" stroke="#2ECC71" strokeWidth={3} dot={false} />
                     <Line type="monotone" dataKey="negative" stroke="#F59E0B" strokeWidth={3} dot={false} />
                   </LineChart>
                 </ResponsiveContainer>
@@ -271,16 +271,16 @@ export default function Dashboard() {
             </CardHeader>
             <CardContent className="space-y-4">
               {[1, 2].map((i) => (
-                <div key={i} className="space-y-2 p-3 rounded-xl bg-blue-50/50">
+                <div key={i} className="space-y-2 p-3 rounded-xl bg-primary/5">
                   <div className="flex gap-3">
-                    <div className="h-8 w-8 rounded-lg bg-blue-600 flex items-center justify-center text-white shrink-0">
+                    <div className="h-8 w-8 rounded-lg bg-primary flex items-center justify-center text-white shrink-0">
                       <Activity className="h-4 w-4" />
                     </div>
                     <div className="space-y-1">
                       <p className="text-xs font-semibold leading-tight">A shower broken in room number 135...</p>
                       <div className="flex items-center justify-between">
                         <span className="text-[10px] text-muted-foreground">1 minute ago</span>
-                        <Link href="#" className="text-[10px] font-bold text-blue-600 flex items-center gap-1">
+                        <Link href="#" className="text-[10px] font-bold text-primary flex items-center gap-1">
                           View Report <ArrowRight className="h-2 w-2" />
                         </Link>
                       </div>

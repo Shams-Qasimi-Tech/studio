@@ -11,7 +11,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { useRouter } from 'next/navigation';
 import { useAuth, useFirestore } from '@/firebase';
 import { signInAnonymously } from 'firebase/auth';
-import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { doc, serverTimestamp, writeBatch } from 'firebase/firestore';
 
 export default function LoginPage() {
   const [loading, setLoading] = useState(false);
@@ -66,15 +66,18 @@ export default function LoginPage() {
 
       /**
        * CRITICAL BOOTSTRAP:
-       * We MUST await these writes sequentially and ensure they are complete
-       * before the user hits the Dashboard. This ensures security rules find
-       * the staff record during initial data hydration.
+       * Use a writeBatch to ensure atomicity. We write both the user profile
+       * and the role lookup record simultaneously so the security rules
+       * always see a consistent state.
        */
-      await setDoc(userRef, userData, { merge: true });
-      await setDoc(roleRef, roleData, { merge: true });
+      const batch = writeBatch(firestore);
+      batch.set(userRef, userData, { merge: true });
+      batch.set(roleRef, roleData, { merge: true });
+      
+      await batch.commit();
 
-      // Small delay to allow Firestore consistency to settle across the rule evaluator
-      await new Promise(resolve => setTimeout(resolve, 800));
+      // Increased delay to ensure global consistency before navigation
+      await new Promise(resolve => setTimeout(resolve, 1500));
 
       router.push('/dashboard');
     } catch (error) {

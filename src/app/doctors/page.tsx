@@ -24,7 +24,9 @@ import {
   Loader2,
   Image as ImageIcon,
   User,
-  Info
+  Info,
+  Clock,
+  CalendarCheck
 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import {
@@ -50,10 +52,11 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { DOCTOR_SPECIALIZATIONS } from '@/lib/constants';
 import { useFirebase, useCollection, useMemoFirebase, addDocumentNonBlocking } from '@/firebase';
-import { collection, serverTimestamp } from 'firebase/firestore';
+import { collection, serverTimestamp, query, where, orderBy } from 'firebase/firestore';
 
 export default function DoctorsPage() {
   const { firestore, user } = useFirebase();
@@ -82,6 +85,23 @@ export default function DoctorsPage() {
     photoUrl: ''
   });
 
+  // Fetch appointments for the selected doctor when the dialog is open
+  const appointmentsRef = useMemoFirebase(() => {
+    if (!firestore || !selectedDoctor) return null;
+    return collection(firestore, 'appointments');
+  }, [firestore, selectedDoctor]);
+
+  const doctorAppointmentsQuery = useMemoFirebase(() => {
+    if (!appointmentsRef || !selectedDoctor) return null;
+    return query(
+      appointmentsRef, 
+      where('doctorId', '==', selectedDoctor.id),
+      orderBy('appointmentDateTime', 'asc')
+    );
+  }, [appointmentsRef, selectedDoctor]);
+
+  const { data: doctorAppointments, isLoading: isLoadingSchedule } = useCollection(doctorAppointmentsQuery);
+
   const handleInputChange = (field: string, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }));
   };
@@ -96,7 +116,7 @@ export default function DoctorsPage() {
       specialization: formData.specialty,
       email: formData.email,
       contactNumber: formData.phone,
-      userId: `demo-user-${Math.random().toString(36).substr(2, 9)}`, // satisfying schema requirement
+      userId: `demo-user-${Math.random().toString(36).substr(2, 9)}`, 
       bio: `Professional in ${formData.specialty} with availability: ${formData.availability}`,
       photoUrl: formData.photoUrl || '',
       createdAt: serverTimestamp(),
@@ -139,8 +159,8 @@ export default function DoctorsPage() {
       <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight font-headline">Doctors Directory</h1>
-            <p className="text-muted-foreground">Manage hospital medical staff via Firestore database.</p>
+            <h1 className="text-3xl font-bold tracking-tight font-headline text-primary">Doctors Directory</h1>
+            <p className="text-muted-foreground">Manage hospital medical staff and their clinical schedules.</p>
           </div>
           
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
@@ -270,7 +290,7 @@ export default function DoctorsPage() {
             </div>
           ) : filteredDoctors.length > 0 ? (
             filteredDoctors.map((doc) => (
-              <Card key={doc.id} className="overflow-hidden hover:shadow-md transition-shadow">
+              <Card key={doc.id} className="overflow-hidden hover:shadow-md transition-shadow group">
                 <CardHeader className="pb-4">
                   <div className="flex items-start justify-between">
                     <Avatar className="h-16 w-16 border-2 border-primary/20">
@@ -290,7 +310,7 @@ export default function DoctorsPage() {
                         <DropdownMenuItem onSelect={() => handleOpenView(doc)}>
                           <User className="mr-2 h-4 w-4 text-primary" /> View Full Profile
                         </DropdownMenuItem>
-                        <DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => handleOpenView(doc)}>
                           <Calendar className="mr-2 h-4 w-4 text-primary" /> Manage Schedule
                         </DropdownMenuItem>
                       </DropdownMenuContent>
@@ -312,74 +332,128 @@ export default function DoctorsPage() {
                   </div>
                 </CardContent>
                 <CardFooter className="border-t bg-muted/20 p-3">
-                  <Button variant="ghost" className="w-full text-xs" size="sm" onClick={() => handleOpenView(doc)}>
+                  <Button variant="ghost" className="w-full text-xs font-semibold hover:bg-primary/10 hover:text-primary" size="sm" onClick={() => handleOpenView(doc)}>
                     View Schedule
                   </Button>
                 </CardFooter>
               </Card>
             ))
           ) : (
-            <div className="col-span-full h-40 flex items-center justify-center text-muted-foreground">
-              No doctors found.
+            <div className="col-span-full h-40 flex items-center justify-center text-muted-foreground italic">
+              No doctors found matching your search.
             </div>
           )}
         </div>
       </div>
 
-      {/* Doctor Details Dialog */}
+      {/* Doctor Details & Schedule Dialog */}
       <Dialog open={isViewDialogOpen} onOpenChange={setIsViewDialogOpen}>
-        <DialogContent className="sm:max-w-[500px]">
+        <DialogContent className="sm:max-w-[550px]">
           <DialogHeader>
-            <DialogTitle className="font-headline flex items-center gap-2">
-              <Stethoscope className="h-5 w-5 text-primary" /> Doctor Profile
+            <DialogTitle className="font-headline flex items-center gap-2 text-primary">
+              <Stethoscope className="h-5 w-5" /> Doctor Workspace
             </DialogTitle>
           </DialogHeader>
+          
           {selectedDoctor && (
-            <div className="space-y-6 py-4">
-              <div className="flex items-center gap-4 bg-muted/20 p-4 rounded-xl">
-                <Avatar className="h-16 w-16 border-2 border-primary/20">
-                  <AvatarImage 
-                    src={selectedDoctor.photoUrl || `https://picsum.photos/seed/${selectedDoctor.id}/200/200`} 
-                  />
-                  <AvatarFallback>{selectedDoctor.fullName?.[0]}</AvatarFallback>
-                </Avatar>
-                <div>
-                  <h3 className="font-bold text-lg">{selectedDoctor.fullName}</h3>
-                  <Badge variant="secondary" className="bg-primary/10 text-primary border-none">
-                    {selectedDoctor.specialization}
-                  </Badge>
-                </div>
-              </div>
+            <Tabs defaultValue="profile" className="w-full mt-4">
+              <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="profile">Professional Profile</TabsTrigger>
+                <TabsTrigger value="schedule">Clinical Schedule</TabsTrigger>
+              </TabsList>
 
-              <div className="grid grid-cols-1 gap-4 text-sm">
-                <div className="flex items-center gap-3 p-3 rounded-lg border bg-card">
-                  <Phone className="h-4 w-4 text-primary" />
-                  <div className="flex flex-col">
-                    <span className="text-[10px] font-bold uppercase text-muted-foreground">Contact Number</span>
-                    <span className="font-medium">{selectedDoctor.contactNumber}</span>
+              <TabsContent value="profile" className="space-y-6 py-4">
+                <div className="flex items-center gap-4 bg-muted/20 p-4 rounded-xl border border-primary/10">
+                  <Avatar className="h-16 w-16 border-2 border-primary/20">
+                    <AvatarImage 
+                      src={selectedDoctor.photoUrl || `https://picsum.photos/seed/${selectedDoctor.id}/200/200`} 
+                    />
+                    <AvatarFallback>{selectedDoctor.fullName?.[0]}</AvatarFallback>
+                  </Avatar>
+                  <div>
+                    <h3 className="font-bold text-lg">{selectedDoctor.fullName}</h3>
+                    <Badge variant="secondary" className="bg-primary/10 text-primary border-none">
+                      {selectedDoctor.specialization}
+                    </Badge>
                   </div>
                 </div>
-                <div className="flex items-center gap-3 p-3 rounded-lg border bg-card">
-                  <Mail className="h-4 w-4 text-primary" />
-                  <div className="flex flex-col">
-                    <span className="text-[10px] font-bold uppercase text-muted-foreground">Email Address</span>
-                    <span className="font-medium">{selectedDoctor.email}</span>
+
+                <div className="grid grid-cols-1 gap-4 text-sm">
+                  <div className="flex items-center gap-3 p-3 rounded-lg border bg-card">
+                    <Phone className="h-4 w-4 text-primary" />
+                    <div className="flex flex-col">
+                      <span className="text-[10px] font-bold uppercase text-muted-foreground">Contact Number</span>
+                      <span className="font-medium">{selectedDoctor.contactNumber}</span>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3 p-3 rounded-lg border bg-card">
+                    <Mail className="h-4 w-4 text-primary" />
+                    <div className="flex flex-col">
+                      <span className="text-[10px] font-bold uppercase text-muted-foreground">Email Address</span>
+                      <span className="font-medium">{selectedDoctor.email}</span>
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <div className="space-y-2 bg-muted/10 p-4 rounded-xl border border-dashed">
-                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                  <Info className="h-3 w-3" /> Professional Bio
+                <div className="space-y-2 bg-muted/10 p-4 rounded-xl border border-dashed">
+                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    <Info className="h-3 w-3" /> Professional Bio
+                  </div>
+                  <p className="text-sm leading-relaxed text-foreground">
+                    {selectedDoctor.bio || "No biographical information provided."}
+                  </p>
                 </div>
-                <p className="text-sm leading-relaxed text-foreground">
-                  {selectedDoctor.bio || "No biographical information provided."}
-                </p>
-              </div>
-            </div>
+              </TabsContent>
+
+              <TabsContent value="schedule" className="py-4 space-y-4">
+                <div className="bg-primary/5 p-4 rounded-xl border border-primary/10 mb-4">
+                  <h4 className="text-sm font-bold flex items-center gap-2 text-primary">
+                    <CalendarCheck className="h-4 w-4" /> Upcoming Appointments
+                  </h4>
+                  <p className="text-xs text-muted-foreground mt-1">Live clinical schedule for {selectedDoctor.fullName}</p>
+                </div>
+
+                <div className="space-y-3">
+                  {isLoadingSchedule ? (
+                    <div className="flex flex-col items-center justify-center py-8">
+                      <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                      <p className="text-xs text-muted-foreground mt-2">Fetching schedule...</p>
+                    </div>
+                  ) : doctorAppointments && doctorAppointments.length > 0 ? (
+                    doctorAppointments.map((appt) => (
+                      <div key={appt.id} className="flex items-center justify-between p-3 rounded-lg border hover:bg-muted/30 transition-colors group">
+                        <div className="flex items-center gap-3">
+                          <div className="bg-primary/10 p-2 rounded-lg">
+                            <Clock className="h-4 w-4 text-primary" />
+                          </div>
+                          <div className="flex flex-col">
+                            <span className="text-sm font-bold">{appt.patientName}</span>
+                            <span className="text-[10px] text-muted-foreground">{appt.type || 'General Consultation'}</span>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <span className="text-xs font-bold text-primary">
+                            {appt.appointmentDateTime ? new Date(appt.appointmentDateTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'N/A'}
+                          </span>
+                          <p className="text-[10px] text-muted-foreground">
+                            {appt.appointmentDateTime ? new Date(appt.appointmentDateTime).toLocaleDateString() : ''}
+                          </p>
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="text-center py-12 border rounded-xl border-dashed">
+                      <Calendar className="h-8 w-8 text-muted-foreground mx-auto opacity-20" />
+                      <p className="text-sm text-muted-foreground mt-2">No appointments scheduled.</p>
+                    </div>
+                  )}
+                </div>
+              </TabsContent>
+            </Tabs>
           )}
+          
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsViewDialogOpen(false)}>Close Profile</Button>
+            <Button variant="outline" onClick={() => setIsViewDialogOpen(false)}>Close Workspace</Button>
             <Button className="bg-primary">Edit Details</Button>
           </DialogFooter>
         </DialogContent>

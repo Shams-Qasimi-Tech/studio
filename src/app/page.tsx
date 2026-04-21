@@ -73,8 +73,8 @@ export default function LoginPage() {
       await setDoc(userRef, userData, { merge: true });
       await setDoc(roleRef, roleData, { merge: true });
 
-      // Small delay to allow Firestore consistency to settle across the edge
-      await new Promise(resolve => setTimeout(resolve, 500));
+      // Small delay to allow Firestore consistency to settle across the rule evaluator
+      await new Promise(resolve => setTimeout(resolve, 800));
 
       router.push('/dashboard');
     } catch (error) {

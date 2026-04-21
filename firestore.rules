@@ -46,8 +46,13 @@ service cloud.firestore {
     function isStaff() {
       return isSignedIn() && (
         exists(/databases/$(database)/documents/users/$(request.auth.uid)) ||
-        isAdmin() || isReceptionist() || isNurse() || isDoctor() || 
-        isPharmacist() || isLabTech() || isAccountant()
+        exists(/databases/$(database)/documents/roles_admin/$(request.auth.uid)) ||
+        exists(/databases/$(database)/documents/roles_receptionist/$(request.auth.uid)) ||
+        exists(/databases/$(database)/documents/roles_nurse/$(request.auth.uid)) ||
+        exists(/databases/$(database)/documents/doctors/$(request.auth.uid)) ||
+        exists(/databases/$(database)/documents/roles_pharmacist/$(request.auth.uid)) ||
+        exists(/databases/$(database)/documents/roles_lab_technician/$(request.auth.uid)) ||
+        exists(/databases/$(database)/documents/roles_accountant/$(request.auth.uid))
       );
     }
 

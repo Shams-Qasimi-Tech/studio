@@ -1,7 +1,7 @@
-
 "use client"
 
 import React, { useState, useEffect, useRef } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { DashboardShell } from '@/components/layout/dashboard-shell';
 import { 
   Card, 
@@ -23,17 +23,24 @@ import {
   Loader2, 
   Save,
   Globe,
-  Clock
+  Clock,
+  Moon,
+  Sun
 } from 'lucide-react';
 import { useFirebase, useDoc, useMemoFirebase, setDocumentNonBlocking } from '@/firebase';
 import { doc, serverTimestamp } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
+import { useTheme } from '@/components/theme-context';
 
 export default function SettingsPage() {
   const { firestore, user } = useFirebase();
   const { toast } = useToast();
+  const { theme, toggleTheme } = useTheme();
+  const searchParams = useSearchParams();
   const hasInitialized = useRef(false);
   
+  const [activeTab, setActiveTab] = useState(searchParams.get('tab') || 'profile');
+
   const userDocRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return doc(firestore, 'users', user.uid);
@@ -79,16 +86,13 @@ export default function SettingsPage() {
       updatedAt: serverTimestamp(),
     };
 
-    // Use setDocumentNonBlocking with merge to ensure the write succeeds 
-    // even if the doc state is in flux
     setDocumentNonBlocking(userDocRef, updates, { merge: true });
     
-    // Provide immediate visual feedback
     setTimeout(() => {
       setIsSaving(false);
       toast({
-        title: "Settings Updated",
-        description: "Your profile information has been saved successfully.",
+        title: "Profile Updated",
+        description: "Your changes have been saved to your clinical profile.",
       });
     }, 800);
   };
@@ -107,7 +111,7 @@ export default function SettingsPage() {
           <p className="text-muted-foreground">Manage your account preferences and system configuration.</p>
         </div>
 
-        <Tabs defaultValue="profile" className="w-full">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
           <TabsList className="grid w-full grid-cols-4 lg:w-[600px]">
             <TabsTrigger value="profile" className="flex items-center gap-2">
               <User className="h-4 w-4" /> Profile
@@ -128,7 +132,7 @@ export default function SettingsPage() {
               <CardHeader>
                 <CardTitle className="font-headline">Personal Information</CardTitle>
                 <CardDescription>
-                  Update your contact details. These are visible to other staff members.
+                  Update your contact details and display name.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -188,12 +192,34 @@ export default function SettingsPage() {
           <TabsContent value="system" className="mt-6">
             <Card>
               <CardHeader>
-                <CardTitle className="font-headline">Hospital Configuration</CardTitle>
+                <CardTitle className="font-headline">Appearance & System</CardTitle>
                 <CardDescription>
-                  Global settings for the SahetMand instance.
+                  Global settings for your SahetMand experience.
                 </CardDescription>
               </CardHeader>
-              <CardContent className="space-y-4">
+              <CardContent className="space-y-6">
+                <div className="flex flex-col gap-4">
+                  <Label>Interface Theme</Label>
+                  <div className="grid grid-cols-2 gap-4">
+                    <Button 
+                      variant={theme === 'light' ? 'default' : 'outline'} 
+                      className="h-20 flex flex-col gap-2"
+                      onClick={() => theme !== 'light' && toggleTheme()}
+                    >
+                      <Sun className="h-5 w-5" />
+                      <span>Light Mode</span>
+                    </Button>
+                    <Button 
+                      variant={theme === 'dark' ? 'default' : 'outline'} 
+                      className="h-20 flex flex-col gap-2"
+                      onClick={() => theme !== 'dark' && toggleTheme()}
+                    >
+                      <Moon className="h-5 w-5" />
+                      <span>Dark Mode</span>
+                    </Button>
+                  </div>
+                </div>
+
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="space-y-2">
                     <Label htmlFor="hospital">Hospital Name</Label>
@@ -221,9 +247,6 @@ export default function SettingsPage() {
                   </div>
                 </div>
               </CardContent>
-              <CardFooter className="border-t px-6 py-4">
-                <Button variant="outline">Reset to Defaults</Button>
-              </CardFooter>
             </Card>
           </TabsContent>
 
@@ -261,7 +284,7 @@ export default function SettingsPage() {
                 <CardDescription>Manage password and authentication settings.</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="p-4 rounded-lg bg-yellow-50 border border-yellow-200 text-yellow-800 text-sm">
+                <div className="p-4 rounded-lg bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-900/30 text-yellow-800 dark:text-yellow-200 text-sm">
                   <strong>Demo Mode Notice:</strong> Password changes are disabled for anonymous demo accounts.
                 </div>
                 <div className="flex flex-col gap-2">

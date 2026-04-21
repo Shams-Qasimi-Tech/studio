@@ -11,7 +11,10 @@ import {
   User as UserIcon,
   ChevronRight,
   UserCircle,
-  ChevronDown
+  ChevronDown,
+  Moon,
+  Sun,
+  Settings as SettingsIcon
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -37,6 +40,7 @@ import { collection, query, orderBy, limit } from 'firebase/firestore';
 import Link from 'next/link';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useLanguage } from '@/components/language-context';
+import { useTheme } from '@/components/theme-context';
 
 interface DashboardShellProps {
   children: React.ReactNode;
@@ -51,6 +55,7 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
   const { firestore, auth, user } = useFirebase();
   const router = useRouter();
   const { language, setLanguage, t } = useLanguage();
+  const { theme, toggleTheme } = useTheme();
   const [globalSearch, setGlobalSearch] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
 
@@ -92,13 +97,13 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
   };
 
   return (
-    <div className={`flex min-h-screen bg-[#F8FAFC] ${language === 'fa' ? 'font-farsi' : ''}`}>
-      <aside className="hidden w-64 border-r bg-white lg:block">
+    <div className={`flex min-h-screen bg-background text-foreground ${language === 'fa' ? 'font-farsi' : ''}`}>
+      <aside className="hidden w-64 border-r bg-card lg:block">
         <SidebarNav role={displayUser.role} />
       </aside>
 
       <div className="flex flex-1 flex-col overflow-hidden">
-        <header className="flex h-16 md:h-20 items-center justify-between bg-white px-4 md:px-8 border-b lg:border-none">
+        <header className="flex h-16 md:h-20 items-center justify-between bg-card px-4 md:px-8 border-b">
           <div className="flex items-center gap-2 md:gap-4 flex-1">
             <Sheet>
               <SheetTrigger asChild>
@@ -122,7 +127,7 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
                     <Input
                       type="search"
                       placeholder={t.searchPatients}
-                      className={`${language === 'fa' ? 'pr-10 md:pr-12' : 'pl-10 md:pl-12'} h-10 md:h-12 bg-[#F1F5F9] border-none rounded-full text-sm`}
+                      className={`${language === 'fa' ? 'pr-10 md:pr-12' : 'pl-10 md:pl-12'} h-10 md:h-12 bg-muted border-none rounded-full text-sm`}
                       value={globalSearch}
                       onChange={(e) => {
                         setGlobalSearch(e.target.value);
@@ -168,9 +173,13 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
           </div>
 
           <div className="flex items-center gap-2 md:gap-6">
+            <Button variant="ghost" size="icon" onClick={toggleTheme} className="h-10 w-10 rounded-full bg-muted">
+              {theme === 'light' ? <Moon className="h-4 w-4 text-primary" /> : <Sun className="h-4 w-4 text-primary" />}
+            </Button>
+
             <Popover>
               <PopoverTrigger asChild>
-                <Button variant="ghost" size="icon" className="relative h-10 w-10 md:h-12 md:w-12 rounded-full bg-[#F1F5F9]">
+                <Button variant="ghost" size="icon" className="relative h-10 w-10 md:h-12 md:w-12 rounded-full bg-muted">
                   <Bell className="h-4 w-4 md:h-5 md:w-5 text-primary" />
                   {unreadCount > 0 && (
                     <span className={`absolute ${language === 'fa' ? 'left-1' : 'right-1'} top-1 h-4 w-4 rounded-full bg-destructive text-[10px] font-bold text-white flex items-center justify-center`}>
@@ -197,7 +206,7 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
               </PopoverContent>
             </Popover>
 
-            <Button variant="ghost" onClick={toggleLanguage} className="flex items-center gap-2 h-10 px-3 md:px-4 rounded-full bg-[#F1F5F9]">
+            <Button variant="ghost" onClick={toggleLanguage} className="flex items-center gap-2 h-10 px-3 md:px-4 rounded-full bg-muted">
               <span className="text-lg md:text-xl">{language === 'en' ? '🇬🇧' : '🇮🇷'}</span>
               <span className="text-xs md:text-sm font-semibold hidden xs:inline-block">{language === 'en' ? 'EN' : 'FA'}</span>
               <ChevronDown className="h-3 w-3 md:h-4 md:w-4 opacity-50" />
@@ -211,7 +220,7 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" className="relative h-10 w-10 md:h-12 md:w-12 rounded-full p-0">
-                    <Avatar className="h-10 w-10 md:h-12 md:w-12 border-2 border-white shadow-sm">
+                    <Avatar className="h-10 w-10 md:h-12 md:w-12 border-2 border-white dark:border-gray-800 shadow-sm">
                       <AvatarImage src={displayUser.avatar} alt={displayUser.name} />
                       <AvatarFallback>{displayUser.name.charAt(0)}</AvatarFallback>
                     </Avatar>
@@ -226,12 +235,17 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator className="md:hidden" />
                   <DropdownMenuItem asChild>
-                    <Link href="/settings" className="flex items-center">
+                    <Link href="/settings" className="flex items-center cursor-pointer">
                       <UserIcon className="mr-2 h-4 w-4" /> <span>{t.profile}</span>
                     </Link>
                   </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link href="/settings?tab=system" className="flex items-center cursor-pointer">
+                      <SettingsIcon className="mr-2 h-4 w-4" /> <span>{t.settings}</span>
+                    </Link>
+                  </DropdownMenuItem>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={handleLogout} className="text-destructive">
+                  <DropdownMenuItem onClick={handleLogout} className="text-destructive cursor-pointer">
                     <LogOut className="mr-2 h-4 w-4" /> <span>{t.logout}</span>
                   </DropdownMenuItem>
                 </DropdownMenuContent>

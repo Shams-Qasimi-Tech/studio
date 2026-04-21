@@ -1,9 +1,9 @@
-
 import type {Metadata} from 'next';
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster"
 import { FirebaseClientProvider } from '@/firebase/client-provider';
 import { LanguageProvider } from '@/components/language-context';
+import { ThemeProvider } from '@/components/theme-context';
 
 export const metadata: Metadata = {
   title: 'SahetMand EHR - Hospital Management System',
@@ -16,7 +16,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
@@ -26,8 +26,10 @@ export default function RootLayout({
       <body className="font-body antialiased min-h-screen">
         <FirebaseClientProvider>
           <LanguageProvider>
-            {children}
-            <Toaster />
+            <ThemeProvider>
+              {children}
+              <Toaster />
+            </ThemeProvider>
           </LanguageProvider>
         </FirebaseClientProvider>
       </body>

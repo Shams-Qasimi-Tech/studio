@@ -43,7 +43,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import {
@@ -113,15 +112,17 @@ export default function PatientsPage() {
 
   const handleOpenView = (patient: any) => {
     setSelectedPatient(patient);
-    setIsViewDialogOpen(true);
+    // Short delay to ensure dropdown is fully closed before opening dialog
+    setTimeout(() => {
+      setIsViewDialogOpen(true);
+    }, 10);
   };
 
   const handleOpenEdit = (patient: any) => {
     setSelectedPatient(patient);
-    // Calculate age roughly from DOB if possible, or just default
     setFormData({
       fullName: patient.fullName || '',
-      age: '', // Age isn't stored directly in schema but DOB is
+      age: '', 
       gender: patient.gender || 'female',
       phoneNumber: patient.phoneNumber || '',
       admissionStatus: patient.admissionStatus || 'OPD',
@@ -131,7 +132,10 @@ export default function PatientsPage() {
       bloodGroup: patient.bloodGroup || '',
       allergies: Array.isArray(patient.allergies) ? patient.allergies.join(', ') : ''
     });
-    setIsEditDialogOpen(true);
+    // Short delay to ensure dropdown is fully closed before opening dialog
+    setTimeout(() => {
+      setIsEditDialogOpen(true);
+    }, 10);
   };
 
   const handleAddPatient = (e: React.FormEvent) => {
@@ -276,10 +280,10 @@ export default function PatientsPage() {
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="w-40">
-                          <DropdownMenuItem onClick={() => handleOpenView(patient)}>
+                          <DropdownMenuItem onSelect={() => handleOpenView(patient)}>
                             <Eye className="mr-2 h-4 w-4 text-primary" /> Patient Details
                           </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => handleOpenEdit(patient)}>
+                          <DropdownMenuItem onSelect={() => handleOpenEdit(patient)}>
                             <Edit className="mr-2 h-4 w-4 text-primary" /> Profile View
                           </DropdownMenuItem>
                         </DropdownMenuContent>
@@ -405,7 +409,10 @@ export default function PatientsPage() {
       </Dialog>
 
       {/* View Details Dialog */}
-      <Dialog open={isViewDialogOpen} onOpenChange={setIsViewDialogOpen}>
+      <Dialog open={isViewDialogOpen} onOpenChange={(open) => {
+        setIsViewDialogOpen(open);
+        if (!open) setSelectedPatient(null);
+      }}>
         <DialogContent className="sm:max-w-[550px]">
           <DialogHeader>
             <DialogTitle className="font-headline flex items-center gap-2">
@@ -494,7 +501,10 @@ export default function PatientsPage() {
       </Dialog>
 
       {/* Edit Details Dialog */}
-      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+      <Dialog open={isEditDialogOpen} onOpenChange={(open) => {
+        setIsEditDialogOpen(open);
+        if (!open) setSelectedPatient(null);
+      }}>
         <DialogContent className="sm:max-w-[600px]">
           <form onSubmit={handleUpdatePatient}>
             <DialogHeader>

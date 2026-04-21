@@ -22,7 +22,9 @@ import {
   MoreVertical,
   Search,
   Loader2,
-  Image as ImageIcon
+  Image as ImageIcon,
+  User,
+  Info
 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import {
@@ -42,6 +44,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
 import { DOCTOR_SPECIALIZATIONS } from '@/lib/constants';
 import { useFirebase, useCollection, useMemoFirebase, addDocumentNonBlocking } from '@/firebase';
@@ -60,6 +68,8 @@ export default function DoctorsPage() {
 
   const [searchTerm, setSearchTerm] = useState('');
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isViewDialogOpen, setIsViewDialogOpen] = useState(false);
+  const [selectedDoctor, setSelectedDoctor] = useState<any>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
 
@@ -110,6 +120,13 @@ export default function DoctorsPage() {
           description: `${newDoctorData.fullName} has been added to the medical staff.`,
         });
       });
+  };
+
+  const handleOpenView = (doc: any) => {
+    setSelectedDoctor(doc);
+    setTimeout(() => {
+      setIsViewDialogOpen(true);
+    }, 10);
   };
 
   const filteredDoctors = (doctors || []).filter(doc => 
@@ -263,9 +280,21 @@ export default function DoctorsPage() {
                       />
                       <AvatarFallback>{doc.fullName?.split(' ').pop()?.[0]}</AvatarFallback>
                     </Avatar>
-                    <Button variant="ghost" size="icon">
-                      <MoreVertical className="h-4 w-4" />
-                    </Button>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon">
+                          <MoreVertical className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onSelect={() => handleOpenView(doc)}>
+                          <User className="mr-2 h-4 w-4 text-primary" /> View Full Profile
+                        </DropdownMenuItem>
+                        <DropdownMenuItem>
+                          <Calendar className="mr-2 h-4 w-4 text-primary" /> Manage Schedule
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </div>
                   <div className="mt-4">
                     <CardTitle className="text-lg font-headline">{doc.fullName}</CardTitle>
@@ -283,7 +312,7 @@ export default function DoctorsPage() {
                   </div>
                 </CardContent>
                 <CardFooter className="border-t bg-muted/20 p-3">
-                  <Button variant="ghost" className="w-full text-xs" size="sm">
+                  <Button variant="ghost" className="w-full text-xs" size="sm" onClick={() => handleOpenView(doc)}>
                     View Schedule
                   </Button>
                 </CardFooter>
@@ -296,6 +325,65 @@ export default function DoctorsPage() {
           )}
         </div>
       </div>
+
+      {/* Doctor Details Dialog */}
+      <Dialog open={isViewDialogOpen} onOpenChange={setIsViewDialogOpen}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle className="font-headline flex items-center gap-2">
+              <Stethoscope className="h-5 w-5 text-primary" /> Doctor Profile
+            </DialogTitle>
+          </DialogHeader>
+          {selectedDoctor && (
+            <div className="space-y-6 py-4">
+              <div className="flex items-center gap-4 bg-muted/20 p-4 rounded-xl">
+                <Avatar className="h-16 w-16 border-2 border-primary/20">
+                  <AvatarImage 
+                    src={selectedDoctor.photoUrl || `https://picsum.photos/seed/${selectedDoctor.id}/200/200`} 
+                  />
+                  <AvatarFallback>{selectedDoctor.fullName?.[0]}</AvatarFallback>
+                </Avatar>
+                <div>
+                  <h3 className="font-bold text-lg">{selectedDoctor.fullName}</h3>
+                  <Badge variant="secondary" className="bg-primary/10 text-primary border-none">
+                    {selectedDoctor.specialization}
+                  </Badge>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 text-sm">
+                <div className="flex items-center gap-3 p-3 rounded-lg border bg-card">
+                  <Phone className="h-4 w-4 text-primary" />
+                  <div className="flex flex-col">
+                    <span className="text-[10px] font-bold uppercase text-muted-foreground">Contact Number</span>
+                    <span className="font-medium">{selectedDoctor.contactNumber}</span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3 p-3 rounded-lg border bg-card">
+                  <Mail className="h-4 w-4 text-primary" />
+                  <div className="flex flex-col">
+                    <span className="text-[10px] font-bold uppercase text-muted-foreground">Email Address</span>
+                    <span className="font-medium">{selectedDoctor.email}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-2 bg-muted/10 p-4 rounded-xl border border-dashed">
+                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  <Info className="h-3 w-3" /> Professional Bio
+                </div>
+                <p className="text-sm leading-relaxed text-foreground">
+                  {selectedDoctor.bio || "No biographical information provided."}
+                </p>
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsViewDialogOpen(false)}>Close Profile</Button>
+            <Button className="bg-primary">Edit Details</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </DashboardShell>
   );
 }

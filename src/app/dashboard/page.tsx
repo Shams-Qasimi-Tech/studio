@@ -52,6 +52,7 @@ import {
 import { useFirebase, useCollection, useDoc, useMemoFirebase } from '@/firebase';
 import { collection, query, orderBy, limit, doc } from 'firebase/firestore';
 import { useLanguage } from '@/components/language-context';
+import { cn } from '@/lib/utils';
 
 const caseData = [
   { name: 'Jan', positive: 4000, negative: 2400 },

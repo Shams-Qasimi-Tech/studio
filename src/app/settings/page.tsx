@@ -1,3 +1,4 @@
+
 "use client"
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -16,6 +17,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { 
+  Select, 
+  SelectContent, 
+  SelectItem, 
+  SelectTrigger, 
+  SelectValue 
+} from "@/components/ui/select";
+import { 
   Settings, 
   User, 
   Bell, 
@@ -31,6 +39,7 @@ import { useFirebase, useDoc, useMemoFirebase, setDocumentNonBlocking } from '@/
 import { doc, serverTimestamp } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { useTheme } from '@/components/theme-context';
+import { ROLE_LABELS, UserRole } from '@/lib/constants';
 
 export default function SettingsPage() {
   const { firestore, user } = useFirebase();
@@ -50,6 +59,8 @@ export default function SettingsPage() {
 
   const [formData, setFormData] = useState({
     fullName: '',
+    email: '',
+    role: '' as UserRole | '',
     phoneNumber: '',
     address: '',
     hospitalName: 'SahetMand General Hospital',
@@ -64,12 +75,14 @@ export default function SettingsPage() {
       setFormData(prev => ({
         ...prev,
         fullName: userProfile.fullName || '',
+        email: userProfile.email || user?.email || '',
+        role: userProfile.role || '',
         phoneNumber: userProfile.phoneNumber || '',
         address: userProfile.address || ''
       }));
       hasInitialized.current = true;
     }
-  }, [userProfile]);
+  }, [userProfile, user]);
 
   const handleInputChange = (field: string, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }));
@@ -81,12 +94,26 @@ export default function SettingsPage() {
 
     const updates = {
       fullName: formData.fullName,
+      email: formData.email,
+      role: formData.role,
       phoneNumber: formData.phoneNumber,
       address: formData.address,
       updatedAt: serverTimestamp(),
     };
 
     setDocumentNonBlocking(userDocRef, updates, { merge: true });
+    
+    // Also update role lookup if needed (simulation)
+    if (formData.role) {
+      const roleCollection = formData.role === 'doctor' ? 'doctors' : `roles_${formData.role.replace('-', '_')}`;
+      const roleRef = doc(firestore, roleCollection, user.uid);
+      setDocumentNonBlocking(roleRef, { 
+        id: user.uid, 
+        role: formData.role, 
+        fullName: formData.fullName,
+        updatedAt: serverTimestamp() 
+      }, { merge: true });
+    }
     
     setTimeout(() => {
       setIsSaving(false);
@@ -99,7 +126,7 @@ export default function SettingsPage() {
 
   const displayUser = {
     name: userProfile?.fullName || user?.email?.split('@')[0] || "Staff User",
-    role: (userProfile?.role as any) || "admin",
+    role: (userProfile?.role as UserRole) || "admin",
     avatar: `https://picsum.photos/seed/${user?.uid}/100/100`
   };
 
@@ -132,7 +159,7 @@ export default function SettingsPage() {
               <CardHeader>
                 <CardTitle className="font-headline">Personal Information</CardTitle>
                 <CardDescription>
-                  Update your contact details and display name.
+                  Update your contact details, clinical role, and display name.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -153,7 +180,30 @@ export default function SettingsPage() {
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="email">Email Address</Label>
-                      <Input id="email" value={user?.email || 'demo@sahetmand.demo'} disabled className="bg-muted" />
+                      <Input 
+                        id="email" 
+                        value={formData.email} 
+                        onChange={(e) => handleInputChange('email', e.target.value)}
+                        placeholder="name@hospital.com"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="role">Clinical Role</Label>
+                      <Select 
+                        value={formData.role} 
+                        onValueChange={(value) => handleInputChange('role', value)}
+                      >
+                        <SelectTrigger className="w-full">
+                          <SelectValue placeholder="Select your role" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {Object.entries(ROLE_LABELS).map(([value, label]) => (
+                            <SelectItem key={value} value={value}>
+                              {label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="phone">Phone Number</Label>
@@ -163,10 +213,6 @@ export default function SettingsPage() {
                         onChange={(e) => handleInputChange('phoneNumber', e.target.value)}
                         placeholder="+1 (555) 000-0000"
                       />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="role">Role</Label>
-                      <Input id="role" value={userProfile?.role || 'Staff'} disabled className="bg-muted capitalize" />
                     </div>
                     <div className="space-y-2 md:col-span-2">
                       <Label htmlFor="address">Physical Address</Label>

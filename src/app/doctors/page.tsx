@@ -56,7 +56,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { DOCTOR_SPECIALIZATIONS } from '@/lib/constants';
 import { useFirebase, useCollection, useDoc, useMemoFirebase, addDocumentNonBlocking } from '@/firebase';
-import { collection, serverTimestamp, query, where, orderBy, doc } from 'firebase/firestore';
+import { collection, serverTimestamp, query, where, doc } from 'firebase/firestore';
 
 export default function DoctorsPage() {
   const { firestore, user } = useFirebase();
@@ -100,14 +100,24 @@ export default function DoctorsPage() {
 
   const doctorAppointmentsQuery = useMemoFirebase(() => {
     if (!appointmentsRef || !selectedDoctor) return null;
+    // Removed orderBy to avoid composite index requirement and permission errors
     return query(
       appointmentsRef, 
-      where('doctorId', '==', selectedDoctor.id),
-      orderBy('appointmentDateTime', 'asc')
+      where('doctorId', '==', selectedDoctor.id)
     );
   }, [appointmentsRef, selectedDoctor]);
 
   const { data: doctorAppointments, isLoading: isLoadingSchedule } = useCollection(doctorAppointmentsQuery);
+
+  // Sort appointments in memory to avoid indexing issues
+  const sortedDoctorAppointments = React.useMemo(() => {
+    if (!doctorAppointments) return [];
+    return [...doctorAppointments].sort((a, b) => {
+      const dateA = new Date(a.appointmentDateTime || 0).getTime();
+      const dateB = new Date(b.appointmentDateTime || 0).getTime();
+      return dateA - dateB;
+    });
+  }, [doctorAppointments]);
 
   const handleInputChange = (field: string, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }));
@@ -296,16 +306,16 @@ export default function DoctorsPage() {
               <p className="mt-2 text-sm text-muted-foreground">Loading medical staff...</p>
             </div>
           ) : filteredDoctors.length > 0 ? (
-            filteredDoctors.map((doc) => (
-              <Card key={doc.id} className="overflow-hidden hover:shadow-md transition-shadow group">
+            filteredDoctors.map((docItem) => (
+              <Card key={docItem.id} className="overflow-hidden hover:shadow-md transition-shadow group">
                 <CardHeader className="pb-4">
                   <div className="flex items-start justify-between">
                     <Avatar className="h-16 w-16 border-2 border-primary/20">
                       <AvatarImage 
-                        src={doc.photoUrl || `https://picsum.photos/seed/${doc.id}/200/200`} 
-                        alt={doc.fullName} 
+                        src={docItem.photoUrl || `https://picsum.photos/seed/${docItem.id}/200/200`} 
+                        alt={docItem.fullName} 
                       />
-                      <AvatarFallback>{doc.fullName?.split(' ').pop()?.[0]}</AvatarFallback>
+                      <AvatarFallback>{docItem.fullName?.split(' ').pop()?.[0]}</AvatarFallback>
                     </Avatar>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
@@ -314,32 +324,32 @@ export default function DoctorsPage() {
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem onSelect={() => handleOpenView(doc)}>
+                        <DropdownMenuItem onSelect={() => handleOpenView(docItem)}>
                           <User className="mr-2 h-4 w-4 text-primary" /> View Full Profile
                         </DropdownMenuItem>
-                        <DropdownMenuItem onSelect={() => handleOpenView(doc)}>
+                        <DropdownMenuItem onSelect={() => handleOpenView(docItem)}>
                           <Calendar className="mr-2 h-4 w-4 text-primary" /> Manage Schedule
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </div>
                   <div className="mt-4">
-                    <CardTitle className="text-lg font-headline">{doc.fullName}</CardTitle>
+                    <CardTitle className="text-lg font-headline">{docItem.fullName}</CardTitle>
                     <CardDescription className="flex items-center gap-1 text-primary font-medium">
-                      <Stethoscope className="h-3 w-3" /> {doc.specialization}
+                      <Stethoscope className="h-3 w-3" /> {docItem.specialization}
                     </CardDescription>
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-3 pb-6">
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <Phone className="h-4 w-4" /> {doc.contactNumber}
+                    <Phone className="h-4 w-4" /> {docItem.contactNumber}
                   </div>
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <Mail className="h-4 w-4" /> {doc.email}
+                    <Mail className="h-4 w-4" /> {docItem.email}
                   </div>
                 </CardContent>
                 <CardFooter className="border-t bg-muted/20 p-3">
-                  <Button variant="ghost" className="w-full text-xs font-semibold hover:bg-primary/10 hover:text-primary" size="sm" onClick={() => handleOpenView(doc)}>
+                  <Button variant="ghost" className="w-full text-xs font-semibold hover:bg-primary/10 hover:text-primary" size="sm" onClick={() => handleOpenView(docItem)}>
                     View Schedule
                   </Button>
                 </CardFooter>
@@ -426,8 +436,8 @@ export default function DoctorsPage() {
                       <Loader2 className="h-6 w-6 animate-spin text-primary" />
                       <p className="text-xs text-muted-foreground mt-2">Fetching schedule...</p>
                     </div>
-                  ) : doctorAppointments && doctorAppointments.length > 0 ? (
-                    doctorAppointments.map((appt) => (
+                  ) : sortedDoctorAppointments.length > 0 ? (
+                    sortedDoctorAppointments.map((appt) => (
                       <div key={appt.id} className="flex items-center justify-between p-3 rounded-lg border hover:bg-muted/30 transition-colors group">
                         <div className="flex items-center gap-3">
                           <div className="bg-primary/10 p-2 rounded-lg">

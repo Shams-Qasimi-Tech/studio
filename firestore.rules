@@ -38,13 +38,10 @@ service cloud.firestore {
 
     /**
      * Staff access helper. 
-     * Simplified to ensure reliability during initial login synchronization.
+     * Uses the 'users' collection as the primary source of truth for all authenticated staff.
      */
     function isStaff() {
-      return isSignedIn() && (
-        exists(/databases/$(database)/documents/users/$(request.auth.uid)) ||
-        isDoctor() || isAdmin() || isReceptionist() || isNurse() || isPharmacist() || isLabTech() || isAccountant()
-      );
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
     }
 
     // --- COLLECTION RULES ---
@@ -73,15 +70,13 @@ service cloud.firestore {
 
     match /patients/{patientId} {
       allow get, list: if isStaff();
-      allow create: if isStaff();
-      allow update: if isStaff();
+      allow create, update: if isStaff();
       allow delete: if isAdmin();
     }
 
     match /appointments/{appointmentId} {
       allow get, list: if isStaff();
-      allow create: if isStaff();
-      allow update: if isStaff();
+      allow create, update: if isStaff();
       allow delete: if isAdmin() || isReceptionist();
     }
 

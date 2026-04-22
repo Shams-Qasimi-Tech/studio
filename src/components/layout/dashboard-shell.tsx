@@ -1,3 +1,4 @@
+
 "use client"
 
 import React, { useState } from 'react';
@@ -14,7 +15,8 @@ import {
   ChevronDown,
   Moon,
   Sun,
-  Settings as SettingsIcon
+  Settings as SettingsIcon,
+  Loader2
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -33,10 +35,10 @@ import {
 } from "@/components/ui/popover";
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { useFirebase, useCollection, useMemoFirebase } from '@/firebase';
+import { useFirebase, useCollection, useDoc, useMemoFirebase } from '@/firebase';
 import { signOut } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
-import { collection, query, orderBy, limit } from 'firebase/firestore';
+import { collection, query, orderBy, limit, doc } from 'firebase/firestore';
 import Link from 'next/link';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useLanguage } from '@/components/language-context';
@@ -59,6 +61,13 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
   const [globalSearch, setGlobalSearch] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
 
+  // Gated profile check to ensure staff status is recognized by security rules
+  const userProfileRef = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return doc(firestore, 'users', user.uid);
+  }, [firestore, user]);
+  const { data: userProfile, isLoading: isProfileLoading } = useDoc(userProfileRef);
+
   const notificationsRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return collection(firestore, 'users', user.uid, 'notifications');
@@ -73,9 +82,10 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
   const unreadCount = notifications?.filter(n => !n.isRead).length || 0;
 
   const patientsRef = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
+    // Only fetch if profile is confirmed to avoid early permission errors
+    if (!firestore || !user || !userProfile) return null;
     return collection(firestore, 'patients');
-  }, [firestore, user]);
+  }, [firestore, user, userProfile]);
 
   const { data: allPatients } = useCollection(patientsRef);
 
@@ -255,7 +265,11 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
         </header>
 
         <main className="flex-1 overflow-y-auto p-4 md:p-8">
-          {children}
+          {isProfileLoading ? (
+            <div className="flex h-full items-center justify-center">
+              <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            </div>
+          ) : children}
         </main>
       </div>
     </div>

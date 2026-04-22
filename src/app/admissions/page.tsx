@@ -51,8 +51,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { useFirebase, useCollection, useMemoFirebase, addDocumentNonBlocking } from '@/firebase';
-import { collection, serverTimestamp, query, orderBy } from 'firebase/firestore';
+import { useFirebase, useCollection, useDoc, useMemoFirebase, addDocumentNonBlocking } from '@/firebase';
+import { collection, serverTimestamp, query, orderBy, doc } from 'firebase/firestore';
 
 export default function AdmissionsPage() {
   const { firestore, user } = useFirebase();
@@ -62,16 +62,23 @@ export default function AdmissionsPage() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Firestore References
-  const admissionsRef = useMemoFirebase(() => {
+  // Fetch profile to avoid premature fetch
+  const userProfileRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    return collection(firestore, 'admissions');
+    return doc(firestore, 'users', user.uid);
   }, [firestore, user]);
+  const { data: userProfile } = useDoc(userProfileRef);
+
+  // Firestore References - Guard with profile
+  const admissionsRef = useMemoFirebase(() => {
+    if (!firestore || !user || !userProfile) return null;
+    return collection(firestore, 'admissions');
+  }, [firestore, user, userProfile]);
 
   const patientsRef = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
+    if (!firestore || !user || !userProfile) return null;
     return collection(firestore, 'patients');
-  }, [firestore, user]);
+  }, [firestore, user, userProfile]);
 
   const sortedAdmissionsQuery = useMemoFirebase(() => {
     if (!admissionsRef) return null;
@@ -142,7 +149,7 @@ export default function AdmissionsPage() {
   );
 
   return (
-    <DashboardShell user={{ name: user?.email?.split('@')[0] || "Staff", role: (user as any)?.role || "nurse" }}>
+    <DashboardShell user={{ name: userProfile?.fullName || user?.email?.split('@')[0] || "Staff", role: userProfile?.role || "nurse" }}>
       <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
           <div>

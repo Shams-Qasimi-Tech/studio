@@ -53,18 +53,25 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { useFirebase, useCollection, useMemoFirebase, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
+import { useFirebase, useCollection, useDoc, useMemoFirebase, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, serverTimestamp, doc } from 'firebase/firestore';
 
 export default function PatientsPage() {
   const { firestore, user } = useFirebase();
   const { toast } = useToast();
   
-  // Firestore References
-  const patientsRef = useMemoFirebase(() => {
+  // Fetch profile to avoid premature fetch
+  const userProfileRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    return collection(firestore, 'patients');
+    return doc(firestore, 'users', user.uid);
   }, [firestore, user]);
+  const { data: userProfile } = useDoc(userProfileRef);
+
+  // Firestore References - Guard with profile
+  const patientsRef = useMemoFirebase(() => {
+    if (!firestore || !user || !userProfile) return null;
+    return collection(firestore, 'patients');
+  }, [firestore, user, userProfile]);
 
   const { data: patients, isLoading } = useCollection(patientsRef);
   
@@ -112,10 +119,9 @@ export default function PatientsPage() {
 
   const handleOpenView = (patient: any) => {
     setSelectedPatient(patient);
-    // Short delay to ensure dropdown is fully closed before opening dialog
     setTimeout(() => {
       setIsViewDialogOpen(true);
-    }, 10);
+    }, 50);
   };
 
   const handleOpenEdit = (patient: any) => {
@@ -132,10 +138,9 @@ export default function PatientsPage() {
       bloodGroup: patient.bloodGroup || '',
       allergies: Array.isArray(patient.allergies) ? patient.allergies.join(', ') : ''
     });
-    // Short delay to ensure dropdown is fully closed before opening dialog
     setTimeout(() => {
       setIsEditDialogOpen(true);
-    }, 10);
+    }, 50);
   };
 
   const handleAddPatient = (e: React.FormEvent) => {
@@ -207,7 +212,7 @@ export default function PatientsPage() {
   );
 
   return (
-    <DashboardShell user={{ name: user?.email?.split('@')[0] || "Staff", role: "receptionist" }}>
+    <DashboardShell user={{ name: userProfile?.fullName || user?.email?.split('@')[0] || "Staff", role: userProfile?.role || "receptionist" }}>
       <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
           <div>

@@ -55,26 +55,33 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { DOCTOR_SPECIALIZATIONS } from '@/lib/constants';
-import { useFirebase, useCollection, useMemoFirebase, addDocumentNonBlocking } from '@/firebase';
-import { collection, serverTimestamp, query, where, orderBy } from 'firebase/firestore';
+import { useFirebase, useCollection, useDoc, useMemoFirebase, addDocumentNonBlocking } from '@/firebase';
+import { collection, serverTimestamp, query, where, orderBy, doc } from 'firebase/firestore';
 
 export default function DoctorsPage() {
   const { firestore, user } = useFirebase();
-  
-  // Guard query with user auth
-  const doctorsRef = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    return collection(firestore, 'doctors');
-  }, [firestore, user]);
-
-  const { data: doctors, isLoading } = useCollection(doctorsRef);
+  const { toast } = useToast();
 
   const [searchTerm, setSearchTerm] = useState('');
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isViewDialogOpen, setIsViewDialogOpen] = useState(false);
   const [selectedDoctor, setSelectedDoctor] = useState<any>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const { toast } = useToast();
+
+  // Fetch user profile first to ensure security rules see the staff status
+  const userProfileRef = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return doc(firestore, 'users', user.uid);
+  }, [firestore, user]);
+  const { data: userProfile } = useDoc(userProfileRef);
+
+  // Guard query with profile verification
+  const doctorsRef = useMemoFirebase(() => {
+    if (!firestore || !user || !userProfile) return null;
+    return collection(firestore, 'doctors');
+  }, [firestore, user, userProfile]);
+
+  const { data: doctors, isLoading } = useCollection(doctorsRef);
 
   const [formData, setFormData] = useState({
     name: '',
@@ -87,9 +94,9 @@ export default function DoctorsPage() {
 
   // Fetch appointments for the selected doctor when the dialog is open
   const appointmentsRef = useMemoFirebase(() => {
-    if (!firestore || !selectedDoctor) return null;
+    if (!firestore || !selectedDoctor || !userProfile) return null;
     return collection(firestore, 'appointments');
-  }, [firestore, selectedDoctor]);
+  }, [firestore, selectedDoctor, userProfile]);
 
   const doctorAppointmentsQuery = useMemoFirebase(() => {
     if (!appointmentsRef || !selectedDoctor) return null;
@@ -146,7 +153,7 @@ export default function DoctorsPage() {
     setSelectedDoctor(doc);
     setTimeout(() => {
       setIsViewDialogOpen(true);
-    }, 10);
+    }, 50);
   };
 
   const filteredDoctors = (doctors || []).filter(doc => 
@@ -155,7 +162,7 @@ export default function DoctorsPage() {
   );
 
   return (
-    <DashboardShell user={{ name: user?.email?.split('@')[0] || "Admin", role: (user as any)?.role || "admin" }}>
+    <DashboardShell user={{ name: userProfile?.fullName || user?.email?.split('@')[0] || "Staff", role: userProfile?.role || "admin" }}>
       <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
           <div>

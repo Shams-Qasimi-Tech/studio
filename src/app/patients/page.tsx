@@ -55,10 +55,12 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { useFirebase, useCollection, useDoc, useMemoFirebase, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, serverTimestamp, doc } from 'firebase/firestore';
+import { useLanguage } from '@/components/language-context';
 
 export default function PatientsPage() {
   const { firestore, user } = useFirebase();
   const { toast } = useToast();
+  const { t, language } = useLanguage();
   
   // Fetch profile to avoid premature fetch
   const userProfileRef = useMemoFirebase(() => {
@@ -168,8 +170,8 @@ export default function PatientsPage() {
         setIsSubmitting(false);
         setIsAddDialogOpen(false);
         toast({
-          title: "Patient Registered",
-          description: `${newPatientData.fullName} has been added successfully.`,
+          title: language === 'fa' ? "بیمار ثبت شد" : "Patient Registered",
+          description: language === 'fa' ? `${newPatientData.fullName} با موفقیت افزوده شد.` : `${newPatientData.fullName} has been added successfully.`,
         });
       });
   };
@@ -199,8 +201,8 @@ export default function PatientsPage() {
       setIsSubmitting(false);
       setIsEditDialogOpen(false);
       toast({
-        title: "Record Updated",
-        description: "Patient profile has been updated in Firestore.",
+        title: language === 'fa' ? "پرونده بروزرسانی شد" : "Record Updated",
+        description: language === 'fa' ? "پروفایل بیمار در پایگاه داده بروز شد." : "Patient profile has been updated in Firestore.",
       });
     }, 500);
   };
@@ -211,32 +213,34 @@ export default function PatientsPage() {
     patient.phoneNumber?.includes(searchTerm)
   );
 
+  const isRTL = language === 'fa';
+
   return (
     <DashboardShell user={{ name: userProfile?.fullName || user?.email?.split('@')[0] || "Staff", role: userProfile?.role || "receptionist" }}>
       <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight font-headline">Patients Registry</h1>
-            <p className="text-muted-foreground">Manage hospital medical records and patient demographics.</p>
+            <h1 className="text-3xl font-bold tracking-tight font-headline">{t.patientsRegistry}</h1>
+            <p className="text-muted-foreground">{t.manageMedicalRecords}</p>
           </div>
           
           <Button className="bg-primary hover:bg-primary/90" onClick={handleOpenAdd}>
-            <UserPlus className="mr-2 h-4 w-4" /> Add New Patient
+            <UserPlus className="mr-2 h-4 w-4" /> {t.addNewPatient}
           </Button>
         </div>
 
         <div className="flex flex-col gap-4 md:flex-row md:items-center">
           <div className="relative flex-1">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Search className={`absolute ${isRTL ? 'right-2.5' : 'left-2.5'} top-2.5 h-4 w-4 text-muted-foreground`} />
             <Input
-              placeholder="Search by name, ID, or phone..."
-              className="pl-8 bg-card"
+              placeholder={t.searchByNameIdPhone}
+              className={`${isRTL ? 'pr-8' : 'pl-8'} bg-card`}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
           <Button variant="outline" size="sm">
-            <Filter className="mr-2 h-4 w-4" /> All Patients
+            <Filter className="mr-2 h-4 w-4" /> {t.allPatients}
           </Button>
         </div>
 
@@ -244,12 +248,12 @@ export default function PatientsPage() {
           <Table>
             <TableHeader className="bg-muted/30">
               <TableRow>
-                <TableHead className="w-[100px]">ID</TableHead>
-                <TableHead>Name</TableHead>
-                <TableHead>Gender</TableHead>
-                <TableHead>Phone</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead className="w-[100px]">{t.id}</TableHead>
+                <TableHead>{t.name}</TableHead>
+                <TableHead>{t.gender}</TableHead>
+                <TableHead>{t.phoneNumber}</TableHead>
+                <TableHead>{t.status}</TableHead>
+                <TableHead className="text-right">{t.actions}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -257,7 +261,7 @@ export default function PatientsPage() {
                 <TableRow>
                   <TableCell colSpan={6} className="h-24 text-center">
                     <Loader2 className="h-6 w-6 animate-spin mx-auto text-primary" />
-                    <p className="mt-2 text-xs text-muted-foreground">Syncing records...</p>
+                    <p className="mt-2 text-xs text-muted-foreground">{language === 'fa' ? "در حال همگام‌سازی پرونده‌ها..." : "Syncing records..."}</p>
                   </TableCell>
                 </TableRow>
               ) : filteredPatients.length > 0 ? (
@@ -267,7 +271,7 @@ export default function PatientsPage() {
                       #{patient.id.slice(0, 6).toUpperCase()}
                     </TableCell>
                     <TableCell className="font-semibold">{patient.fullName}</TableCell>
-                    <TableCell className="capitalize">{patient.gender}</TableCell>
+                    <TableCell className="capitalize">{t[patient.gender as keyof typeof t] || patient.gender}</TableCell>
                     <TableCell className="text-muted-foreground">{patient.phoneNumber}</TableCell>
                     <TableCell>
                       <Badge 
@@ -284,12 +288,12 @@ export default function PatientsPage() {
                             <MoreHorizontal className="h-4 w-4" />
                           </Button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-40">
+                        <DropdownMenuContent align={isRTL ? "start" : "end"} className="w-40">
                           <DropdownMenuItem onSelect={() => handleOpenView(patient)}>
-                            <Eye className="mr-2 h-4 w-4 text-primary" /> Patient Details
+                            <Eye className={`mr-2 h-4 w-4 text-primary ${isRTL ? 'ml-2 mr-0' : ''}`} /> {t.patientDetails}
                           </DropdownMenuItem>
                           <DropdownMenuItem onSelect={() => handleOpenEdit(patient)}>
-                            <Edit className="mr-2 h-4 w-4 text-primary" /> Profile View
+                            <Edit className={`mr-2 h-4 w-4 text-primary ${isRTL ? 'ml-2 mr-0' : ''}`} /> {t.profileView}
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
@@ -299,7 +303,7 @@ export default function PatientsPage() {
               ) : (
                 <TableRow>
                   <TableCell colSpan={6} className="h-24 text-center text-muted-foreground italic">
-                    No patients found matching your search.
+                    {language === 'fa' ? "بیماری مطابق جستجوی شما یافت نشد." : "No patients found matching your search."}
                   </TableCell>
                 </TableRow>
               )}
@@ -313,15 +317,15 @@ export default function PatientsPage() {
         <DialogContent className="sm:max-w-[600px]">
           <form onSubmit={handleAddPatient}>
             <DialogHeader>
-              <DialogTitle className="font-headline">Register New Patient</DialogTitle>
+              <DialogTitle className="font-headline">{t.registerNewPatient}</DialogTitle>
               <DialogDescription>
-                Create a new electronic medical record in the SahetMand system.
+                {t.createMedicalRecord}
               </DialogDescription>
             </DialogHeader>
             <div className="grid gap-6 py-4">
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="name">Full Name</Label>
+                  <Label htmlFor="name">{t.fullName}</Label>
                   <Input 
                     id="name" 
                     required 
@@ -330,7 +334,7 @@ export default function PatientsPage() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="phone">Phone Number</Label>
+                  <Label htmlFor="phone">{t.phoneNumber}</Label>
                   <Input 
                     id="phone" 
                     required 
@@ -342,7 +346,7 @@ export default function PatientsPage() {
 
               <div className="grid grid-cols-3 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="age">Age</Label>
+                  <Label htmlFor="age">{t.age}</Label>
                   <Input 
                     id="age" 
                     type="number" 
@@ -352,20 +356,20 @@ export default function PatientsPage() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="gender">Gender</Label>
+                  <Label htmlFor="gender">{t.gender}</Label>
                   <Select value={formData.gender} onValueChange={(v) => handleInputChange('gender', v)}>
                     <SelectTrigger>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="male">Male</SelectItem>
-                      <SelectItem value="female">Female</SelectItem>
-                      <SelectItem value="other">Other</SelectItem>
+                      <SelectItem value="male">{t.male}</SelectItem>
+                      <SelectItem value="female">{t.female}</SelectItem>
+                      <SelectItem value="other">{t.other}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="bloodGroup">Blood Group</Label>
+                  <Label htmlFor="bloodGroup">{t.bloodGroup}</Label>
                   <Input 
                     id="bloodGroup" 
                     placeholder="e.g. O+"
@@ -376,7 +380,7 @@ export default function PatientsPage() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="address">Address</Label>
+                <Label htmlFor="address">{t.address}</Label>
                 <Input 
                   id="address" 
                   value={formData.address}
@@ -386,7 +390,7 @@ export default function PatientsPage() {
 
               <div className="grid grid-cols-2 gap-4 border-t pt-4">
                 <div className="space-y-2">
-                  <Label htmlFor="ecName">Emergency Contact Name</Label>
+                  <Label htmlFor="ecName">{t.emergencyContactName}</Label>
                   <Input 
                     id="ecName" 
                     value={formData.emergencyContactName}
@@ -394,7 +398,7 @@ export default function PatientsPage() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="ecPhone">Emergency Contact Phone</Label>
+                  <Label htmlFor="ecPhone">{t.emergencyContactPhone}</Label>
                   <Input 
                     id="ecPhone" 
                     value={formData.emergencyContactPhone}
@@ -404,9 +408,9 @@ export default function PatientsPage() {
               </div>
             </div>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setIsAddDialogOpen(false)}>Cancel</Button>
+              <Button type="button" variant="outline" onClick={() => setIsAddDialogOpen(false)}>{t.cancel}</Button>
               <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Register Patient"}
+                {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : t.registerPatient}
               </Button>
             </DialogFooter>
           </form>
@@ -421,71 +425,71 @@ export default function PatientsPage() {
         <DialogContent className="sm:max-w-[550px]">
           <DialogHeader>
             <DialogTitle className="font-headline flex items-center gap-2">
-              <User className="h-5 w-5 text-primary" /> Patient Medical File
+              <User className={`h-5 w-5 text-primary ${isRTL ? 'ml-2' : ''}`} /> {t.patientMedicalFile}
             </DialogTitle>
           </DialogHeader>
           {selectedPatient && (
             <div className="space-y-6 py-4">
-              <div className="flex items-center gap-4 bg-muted/20 p-4 rounded-xl">
+              <div className={`flex items-center gap-4 bg-muted/20 p-4 rounded-xl ${isRTL ? 'flex-row-reverse' : ''}`}>
                 <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-xl">
                   {selectedPatient.fullName?.[0]}
                 </div>
-                <div>
+                <div className={isRTL ? 'text-right' : ''}>
                   <h3 className="font-bold text-lg">{selectedPatient.fullName}</h3>
-                  <p className="text-xs text-muted-foreground font-mono">ID: {selectedPatient.id}</p>
+                  <p className="text-xs text-muted-foreground font-mono">{t.id}: {selectedPatient.id}</p>
                 </div>
-                <Badge className="ml-auto" variant={selectedPatient.admissionStatus === 'IPD' ? 'destructive' : 'default'}>
+                <Badge className={isRTL ? 'mr-auto ml-0' : 'ml-auto'} variant={selectedPatient.admissionStatus === 'IPD' ? 'destructive' : 'default'}>
                   {selectedPatient.admissionStatus}
                 </Badge>
               </div>
 
-              <div className="grid grid-cols-2 gap-y-4 text-sm">
+              <div className={`grid grid-cols-2 gap-y-4 text-sm ${isRTL ? 'text-right' : ''}`}>
                 <div className="flex items-center gap-2">
                   <Calendar className="h-4 w-4 text-muted-foreground" />
-                  <span className="text-muted-foreground">DOB:</span>
+                  <span className="text-muted-foreground">{t.dob}:</span>
                   <span className="font-medium">{selectedPatient.dateOfBirth}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <User className="h-4 w-4 text-muted-foreground" />
-                  <span className="text-muted-foreground">Gender:</span>
-                  <span className="font-medium capitalize">{selectedPatient.gender}</span>
+                  <span className="text-muted-foreground">{t.gender}:</span>
+                  <span className="font-medium capitalize">{t[selectedPatient.gender as keyof typeof t] || selectedPatient.gender}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Phone className="h-4 w-4 text-muted-foreground" />
-                  <span className="text-muted-foreground">Phone:</span>
+                  <span className="text-muted-foreground">{t.phoneNumber}:</span>
                   <span className="font-medium">{selectedPatient.phoneNumber}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <HeartPulse className="h-4 w-4 text-muted-foreground" />
-                  <span className="text-muted-foreground">Blood:</span>
+                  <span className="text-muted-foreground">{t.bloodGroup}:</span>
                   <span className="font-medium">{selectedPatient.bloodGroup || 'N/A'}</span>
                 </div>
               </div>
 
-              <div className="space-y-2 bg-muted/10 p-4 rounded-xl">
-                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                  <MapPin className="h-3 w-3" /> Residential Address
+              <div className={`space-y-2 bg-muted/10 p-4 rounded-xl ${isRTL ? 'text-right' : ''}`}>
+                <div className={`flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground ${isRTL ? 'flex-row-reverse' : ''}`}>
+                  <MapPin className="h-3 w-3" /> {t.residentialAddress}
                 </div>
                 <p className="text-sm">{selectedPatient.address}</p>
               </div>
 
               <div className="grid grid-cols-2 gap-4 border p-4 rounded-xl border-dashed">
-                <div className="space-y-1">
-                  <p className="text-[10px] font-bold uppercase text-muted-foreground">Emergency Contact</p>
+                <div className={`space-y-1 ${isRTL ? 'text-right' : ''}`}>
+                  <p className="text-[10px] font-bold uppercase text-muted-foreground">{t.emergencyContactName}</p>
                   <p className="text-sm font-semibold">{selectedPatient.emergencyContactName}</p>
                 </div>
-                <div className="space-y-1">
-                  <p className="text-[10px] font-bold uppercase text-muted-foreground">Contact Phone</p>
+                <div className={`space-y-1 ${isRTL ? 'text-right' : ''}`}>
+                  <p className="text-[10px] font-bold uppercase text-muted-foreground">{t.emergencyContactPhone}</p>
                   <p className="text-sm font-semibold">{selectedPatient.emergencyContactPhone}</p>
                 </div>
               </div>
 
               {selectedPatient.allergies?.length > 0 && (
                 <div className="space-y-2">
-                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-destructive">
-                    <AlertCircle className="h-3 w-3" /> Known Allergies
+                  <div className={`flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-destructive ${isRTL ? 'flex-row-reverse' : ''}`}>
+                    <AlertCircle className="h-3 w-3" /> {t.knownAllergies}
                   </div>
-                  <div className="flex flex-wrap gap-2">
+                  <div className={`flex flex-wrap gap-2 ${isRTL ? 'flex-row-reverse' : ''}`}>
                     {selectedPatient.allergies.map((a: string, i: number) => (
                       <Badge key={i} variant="outline" className="text-destructive border-destructive/20 bg-destructive/5">
                         {a}
@@ -497,9 +501,9 @@ export default function PatientsPage() {
             </div>
           )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsViewDialogOpen(false)}>Close Record</Button>
+            <Button variant="outline" onClick={() => setIsViewDialogOpen(false)}>{t.closeRecord}</Button>
             <Button onClick={() => { setIsViewDialogOpen(false); handleOpenEdit(selectedPatient); }}>
-              Edit Profile
+              {t.editProfile}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -513,15 +517,15 @@ export default function PatientsPage() {
         <DialogContent className="sm:max-w-[600px]">
           <form onSubmit={handleUpdatePatient}>
             <DialogHeader>
-              <DialogTitle className="font-headline">Update Patient Profile</DialogTitle>
+              <DialogTitle className="font-headline">{t.updatePatientProfile}</DialogTitle>
               <DialogDescription>
-                Modify existing patient information in the clinical database.
+                {t.modifyPatientInfo}
               </DialogDescription>
             </DialogHeader>
             <div className="grid gap-6 py-4">
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="edit-name">Full Name</Label>
+                  <Label htmlFor="edit-name">{t.fullName}</Label>
                   <Input 
                     id="edit-name" 
                     required 
@@ -530,7 +534,7 @@ export default function PatientsPage() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="edit-phone">Phone Number</Label>
+                  <Label htmlFor="edit-phone">{t.phoneNumber}</Label>
                   <Input 
                     id="edit-phone" 
                     required 
@@ -542,20 +546,20 @@ export default function PatientsPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="edit-gender">Gender</Label>
+                  <Label htmlFor="edit-gender">{t.gender}</Label>
                   <Select value={formData.gender} onValueChange={(v) => handleInputChange('gender', v)}>
                     <SelectTrigger>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="male">Male</SelectItem>
-                      <SelectItem value="female">Female</SelectItem>
-                      <SelectItem value="other">Other</SelectItem>
+                      <SelectItem value="male">{t.male}</SelectItem>
+                      <SelectItem value="female">{t.female}</SelectItem>
+                      <SelectItem value="other">{t.other}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="edit-status">Admission Status</Label>
+                  <Label htmlFor="edit-status">{language === 'fa' ? "وضعیت پذیرش" : "Admission Status"}</Label>
                   <Select value={formData.admissionStatus} onValueChange={(v) => handleInputChange('admissionStatus', v)}>
                     <SelectTrigger>
                       <SelectValue />
@@ -569,7 +573,7 @@ export default function PatientsPage() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="edit-allergies">Allergies (comma separated)</Label>
+                <Label htmlFor="edit-allergies">{t.knownAllergies} ({language === 'fa' ? "با ویرگول جدا کنید" : "comma separated"})</Label>
                 <Input 
                   id="edit-allergies" 
                   value={formData.allergies}
@@ -579,7 +583,7 @@ export default function PatientsPage() {
 
               <div className="grid grid-cols-2 gap-4 border-t pt-4">
                 <div className="space-y-2">
-                  <Label htmlFor="edit-ecName">Emergency Contact</Label>
+                  <Label htmlFor="edit-ecName">{t.emergencyContactName}</Label>
                   <Input 
                     id="edit-ecName" 
                     value={formData.emergencyContactName}
@@ -587,7 +591,7 @@ export default function PatientsPage() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="edit-ecPhone">Emergency Phone</Label>
+                  <Label htmlFor="edit-ecPhone">{t.emergencyContactPhone}</Label>
                   <Input 
                     id="edit-ecPhone" 
                     value={formData.emergencyContactPhone}
@@ -597,9 +601,9 @@ export default function PatientsPage() {
               </div>
             </div>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setIsEditDialogOpen(false)}>Discard Changes</Button>
+              <Button type="button" variant="outline" onClick={() => setIsEditDialogOpen(false)}>{t.discardChanges}</Button>
               <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Save Profile Updates"}
+                {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : t.saveProfileUpdates}
               </Button>
             </DialogFooter>
           </form>

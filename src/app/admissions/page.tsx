@@ -53,14 +53,19 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { useFirebase, useCollection, useDoc, useMemoFirebase, addDocumentNonBlocking } from '@/firebase';
 import { collection, serverTimestamp, query, orderBy, doc } from 'firebase/firestore';
+import { useLanguage } from '@/components/language-context';
+import { cn } from '@/lib/utils';
 
 export default function AdmissionsPage() {
   const { firestore, user } = useFirebase();
   const { toast } = useToast();
+  const { t, language } = useLanguage();
   
   const [searchTerm, setSearchTerm] = useState('');
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const isRTL = language === 'fa';
 
   // Fetch profile to avoid premature fetch
   const userProfileRef = useMemoFirebase(() => {
@@ -137,8 +142,8 @@ export default function AdmissionsPage() {
           status: 'Admitted'
         });
         toast({
-          title: "Patient Admitted",
-          description: `Successfully admitted ${newAdmission.patientName} to Ward ${formData.wardNumber}.`,
+          title: language === 'fa' ? "بیمار پذیرش شد" : "Patient Admitted",
+          description: language === 'fa' ? `پذیرش ${newAdmission.patientName} در بخش ${formData.wardNumber} با موفقیت انجام شد.` : `Successfully admitted ${newAdmission.patientName} to Ward ${formData.wardNumber}.`,
         });
       });
   };
@@ -151,36 +156,36 @@ export default function AdmissionsPage() {
   return (
     <DashboardShell user={{ name: userProfile?.fullName || user?.email?.split('@')[0] || "Staff", role: userProfile?.role || "nurse" }}>
       <div className="flex flex-col gap-6">
-        <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight font-headline text-primary">Patient Admissions</h1>
-            <p className="text-muted-foreground">Monitor inpatient status and manage bed allocations.</p>
+        <div className={cn("flex flex-col gap-2 md:flex-row md:items-center md:justify-between", isRTL ? "md:flex-row-reverse" : "")}>
+          <div className={isRTL ? "text-right" : ""}>
+            <h1 className="text-3xl font-bold tracking-tight font-headline text-primary">{t.patientAdmissions}</h1>
+            <p className="text-muted-foreground">{t.monitorInpatientStatus}</p>
           </div>
           
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
               <Button className="bg-primary hover:bg-primary/90 shadow-md">
-                <Plus className="mr-2 h-4 w-4" /> New Admission
+                <Plus className={cn("h-4 w-4", isRTL ? "ml-2" : "mr-2")} /> {t.newAdmission}
               </Button>
             </DialogTrigger>
             <DialogContent className="sm:max-w-[550px]">
               <form onSubmit={handleAdmitPatient}>
-                <DialogHeader>
-                  <DialogTitle className="font-headline">Admit New Patient</DialogTitle>
+                <DialogHeader className={isRTL ? "text-right" : ""}>
+                  <DialogTitle className="font-headline">{t.admitNewPatient}</DialogTitle>
                   <DialogDescription>
-                    Assign a patient to a ward and record initial admission details.
+                    {t.assignPatientToWard}
                   </DialogDescription>
                 </DialogHeader>
                 <div className="grid gap-4 py-4">
-                  <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="patient" className="text-right">Select Patient</Label>
+                  <div className={cn("grid grid-cols-4 items-center gap-4", isRTL ? "flex-row-reverse" : "")}>
+                    <Label htmlFor="patient" className={isRTL ? "text-left" : "text-right"}>{t.selectPatient}</Label>
                     <Select 
                       value={formData.patientId} 
                       onValueChange={(value) => handleInputChange('patientId', value)}
                       required
                     >
                       <SelectTrigger className="col-span-3">
-                        <SelectValue placeholder="Select registered patient" />
+                        <SelectValue placeholder={t.selectRegisteredPatient} />
                       </SelectTrigger>
                       <SelectContent>
                         {patients?.map((p) => (
@@ -190,77 +195,80 @@ export default function AdmissionsPage() {
                     </Select>
                   </div>
                   
-                  <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="type" className="text-right">Type</Label>
+                  <div className={cn("grid grid-cols-4 items-center gap-4", isRTL ? "flex-row-reverse" : "")}>
+                    <Label htmlFor="type" className={isRTL ? "text-left" : "text-right"}>{t.type}</Label>
                     <Select 
                       value={formData.admissionType} 
                       onValueChange={(value) => handleInputChange('admissionType', value)}
                     >
                       <SelectTrigger className="col-span-3">
-                        <SelectValue placeholder="Admission type" />
+                        <SelectValue placeholder={t.admissionType} />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="IPD">IPD (Inpatient)</SelectItem>
-                        <SelectItem value="OPD">OPD (Outpatient)</SelectItem>
+                        <SelectItem value="IPD">{t.ipd}</SelectItem>
+                        <SelectItem value="OPD">{t.opd}</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-4">
-                    <div className="flex flex-col gap-2">
-                      <Label htmlFor="ward">Ward</Label>
+                  <div className={cn("grid grid-cols-3 gap-4", isRTL ? "flex-row-reverse" : "")}>
+                    <div className={cn("flex flex-col gap-2", isRTL ? "text-right" : "")}>
+                      <Label htmlFor="ward">{t.ward}</Label>
                       <Input 
                         id="ward" 
                         placeholder="e.g. A1" 
                         value={formData.wardNumber}
                         onChange={(e) => handleInputChange('wardNumber', e.target.value)}
                         required={formData.admissionType === 'IPD'}
+                        className={isRTL ? "text-right" : ""}
                       />
                     </div>
-                    <div className="flex flex-col gap-2">
-                      <Label htmlFor="room">Room</Label>
+                    <div className={cn("flex flex-col gap-2", isRTL ? "text-right" : "")}>
+                      <Label htmlFor="room">{t.room}</Label>
                       <Input 
                         id="room" 
                         placeholder="e.g. 102" 
                         value={formData.roomNumber}
                         onChange={(e) => handleInputChange('roomNumber', e.target.value)}
                         required={formData.admissionType === 'IPD'}
+                        className={isRTL ? "text-right" : ""}
                       />
                     </div>
-                    <div className="flex flex-col gap-2">
-                      <Label htmlFor="bed">Bed</Label>
+                    <div className={cn("flex flex-col gap-2", isRTL ? "text-right" : "")}>
+                      <Label htmlFor="bed">{t.bed}</Label>
                       <Input 
                         id="bed" 
                         placeholder="e.g. B-5" 
                         value={formData.bedNumber}
                         onChange={(e) => handleInputChange('bedNumber', e.target.value)}
                         required={formData.admissionType === 'IPD'}
+                        className={isRTL ? "text-right" : ""}
                       />
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="reason" className="text-right">Reason</Label>
+                  <div className={cn("grid grid-cols-4 items-center gap-4", isRTL ? "flex-row-reverse" : "")}>
+                    <Label htmlFor="reason" className={isRTL ? "text-left" : "text-right"}>{t.reason}</Label>
                     <Input 
                       id="reason" 
-                      placeholder="Primary diagnosis or symptom" 
-                      className="col-span-3" 
+                      placeholder={t.primaryDiagnosis} 
+                      className={cn("col-span-3", isRTL ? "text-right" : "")} 
                       required 
                       value={formData.reason}
                       onChange={(e) => handleInputChange('reason', e.target.value)}
                     />
                   </div>
                 </div>
-                <DialogFooter>
-                  <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>Cancel</Button>
+                <DialogFooter className={isRTL ? "flex-row-reverse" : ""}>
+                  <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>{t.cancel}</Button>
                   <Button type="submit" disabled={isSubmitting}>
                     {isSubmitting ? (
                       <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Processing...
+                        <Loader2 className={cn("h-4 w-4 animate-spin", isRTL ? "ml-2" : "mr-2")} />
+                        {t.processing}
                       </>
                     ) : (
-                      "Complete Admission"
+                      t.completeAdmission
                     )}
                   </Button>
                 </DialogFooter>
@@ -270,39 +278,39 @@ export default function AdmissionsPage() {
         </div>
 
         {/* Filters and Search */}
-        <div className="flex flex-col gap-4 md:flex-row md:items-center">
+        <div className={cn("flex flex-col gap-4 md:flex-row md:items-center", isRTL ? "md:flex-row-reverse" : "")}>
           <div className="relative flex-1">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Search className={cn("absolute top-2.5 h-4 w-4 text-muted-foreground", isRTL ? "right-2.5" : "left-2.5")} />
             <Input 
-              placeholder="Search by patient name or ward..." 
-              className="pl-8 bg-card" 
+              placeholder={t.searchByPatientOrWard} 
+              className={cn("bg-card", isRTL ? "pr-8 text-right" : "pl-8")} 
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
           <Button variant="outline" size="sm" className="bg-card">
-            <Filter className="mr-2 h-4 w-4" /> All Wards
+            <Filter className={cn("h-4 w-4", isRTL ? "ml-2" : "mr-2")} /> {t.allWards}
           </Button>
         </div>
 
         {/* Admissions Table */}
         <Card className="border-none shadow-sm overflow-hidden">
           <CardHeader className="bg-primary/5 pb-4">
-            <CardTitle className="text-lg font-headline flex items-center gap-2">
-              <Bed className="h-5 w-5 text-primary" /> Active Admissions
+            <CardTitle className={cn("text-lg font-headline flex items-center gap-2", isRTL ? "flex-row-reverse" : "")}>
+              <Bed className="h-5 w-5 text-primary" /> {t.activeAdmissions}
             </CardTitle>
-            <CardDescription>Current inpatient occupancy and scheduled discharges.</CardDescription>
+            <CardDescription className={isRTL ? "text-right" : ""}>{t.occupancyDescription}</CardDescription>
           </CardHeader>
           <CardContent className="p-0">
             <Table>
               <TableHeader className="bg-muted/30">
                 <TableRow>
-                  <TableHead>Admission Date</TableHead>
-                  <TableHead>Patient</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Location (W/R/B)</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  <TableHead className={isRTL ? "text-right" : ""}>{t.admissionDate}</TableHead>
+                  <TableHead className={isRTL ? "text-right" : ""}>{t.patient}</TableHead>
+                  <TableHead className={isRTL ? "text-right" : ""}>{t.type}</TableHead>
+                  <TableHead className={isRTL ? "text-right" : ""}>{t.location}</TableHead>
+                  <TableHead className={isRTL ? "text-right" : ""}>{t.status}</TableHead>
+                  <TableHead className={isRTL ? "text-left" : "text-right"}>{t.actions}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -310,51 +318,51 @@ export default function AdmissionsPage() {
                   <TableRow>
                     <TableCell colSpan={6} className="h-24 text-center">
                       <Loader2 className="h-6 w-6 animate-spin mx-auto text-primary" />
-                      <p className="mt-2 text-xs text-muted-foreground">Syncing bed status...</p>
+                      <p className="mt-2 text-xs text-muted-foreground">{t.syncingBedStatus}</p>
                     </TableCell>
                   </TableRow>
                 ) : filteredAdmissions.length > 0 ? (
                   filteredAdmissions.map((adm) => (
                     <TableRow key={adm.id} className="group hover:bg-muted/10 transition-colors">
-                      <TableCell className="text-muted-foreground">
-                        <div className="flex items-center gap-2">
+                      <TableCell className={cn("text-muted-foreground", isRTL ? "text-right" : "")}>
+                        <div className={cn("flex items-center gap-2", isRTL ? "flex-row-reverse" : "")}>
                           <Calendar className="h-3 w-3" />
-                          {adm.admissionDate ? new Date(adm.admissionDate).toLocaleDateString() : 'N/A'}
+                          {adm.admissionDate ? new Date(adm.admissionDate).toLocaleDateString(language === 'fa' ? 'fa-IR' : 'en-US') : 'N/A'}
                         </div>
                       </TableCell>
-                      <TableCell>
-                        <div className="flex flex-col">
+                      <TableCell className={isRTL ? "text-right" : ""}>
+                        <div className={cn("flex flex-col", isRTL ? "items-end" : "")}>
                           <span className="font-semibold text-foreground">{adm.patientName}</span>
-                          <span className="text-[10px] text-muted-foreground flex items-center gap-1">
+                          <span className={cn("text-[10px] text-muted-foreground flex items-center gap-1", isRTL ? "flex-row-reverse" : "")}>
                             <Clock className="h-2 w-2" /> 
-                            Admitted {adm.admissionDate ? new Date(adm.admissionDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
+                            {t.admitted} {adm.admissionDate ? new Date(adm.admissionDate).toLocaleTimeString(language === 'fa' ? 'fa-IR' : 'en-US', { hour: '2-digit', minute: '2-digit' }) : ''}
                           </span>
                         </div>
                       </TableCell>
-                      <TableCell>
+                      <TableCell className={isRTL ? "text-right" : ""}>
                         <Badge variant="outline" className="text-[10px] font-medium bg-secondary/10 text-secondary-foreground border-secondary/20">
-                          {adm.admissionType}
+                          {adm.admissionType === 'IPD' ? t.ipd : t.opd}
                         </Badge>
                       </TableCell>
-                      <TableCell>
+                      <TableCell className={isRTL ? "text-right" : ""}>
                         {adm.admissionType === 'IPD' ? (
-                          <div className="flex items-center gap-1 text-sm font-medium">
+                          <div className={cn("flex items-center gap-1 text-sm font-medium", isRTL ? "flex-row-reverse" : "")}>
                             <MapPin className="h-3 w-3 text-primary/60" />
                             {adm.wardNumber} / {adm.roomNumber} / {adm.bedNumber}
                           </div>
                         ) : (
-                          <span className="text-xs text-muted-foreground italic">Outpatient</span>
+                          <span className="text-xs text-muted-foreground italic">{t.outpatient}</span>
                         )}
                       </TableCell>
-                      <TableCell>
+                      <TableCell className={isRTL ? "text-right" : ""}>
                         <Badge 
                           className="rounded-full px-3 py-0 h-5"
                           variant={adm.currentStatus === 'Admitted' ? 'default' : 'secondary'}
                         >
-                          {adm.currentStatus}
+                          {adm.currentStatus === 'Admitted' ? t.admitted : adm.currentStatus}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className={isRTL ? "text-left" : "text-right"}>
                         <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity">
                           <MoreVertical className="h-4 w-4" />
                         </Button>
@@ -366,7 +374,7 @@ export default function AdmissionsPage() {
                     <TableCell colSpan={6} className="h-32 text-center">
                       <div className="flex flex-col items-center justify-center text-muted-foreground gap-2">
                         <Bed className="h-8 w-8 opacity-20" />
-                        <p className="italic">No active admissions found matching your search.</p>
+                        <p className="italic">{t.noActiveAdmissionsFound}</p>
                       </div>
                     </TableCell>
                   </TableRow>

@@ -51,8 +51,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { useFirebase, useCollection, useMemoFirebase, addDocumentNonBlocking } from '@/firebase';
-import { collection, serverTimestamp, query, where, orderBy } from 'firebase/firestore';
+import { useFirebase, useCollection, useDoc, useMemoFirebase, addDocumentNonBlocking } from '@/firebase';
+import { collection, serverTimestamp, query, where, orderBy, doc } from 'firebase/firestore';
 
 export default function AppointmentsPage() {
   const { firestore, user } = useFirebase();
@@ -62,11 +62,18 @@ export default function AppointmentsPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
 
-  // Guard query with user auth
-  const appointmentsRef = useMemoFirebase(() => {
+  // Fetch profile to avoid premature fetch
+  const userProfileRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    return collection(firestore, 'appointments');
+    return doc(firestore, 'users', user.uid);
   }, [firestore, user]);
+  const { data: userProfile } = useDoc(userProfileRef);
+
+  // Guard query with profile verification
+  const appointmentsRef = useMemoFirebase(() => {
+    if (!firestore || !user || !userProfile) return null;
+    return collection(firestore, 'appointments');
+  }, [firestore, user, userProfile]);
 
   const sortedAppointmentsQuery = useMemoFirebase(() => {
     if (!appointmentsRef) return null;
@@ -92,15 +99,14 @@ export default function AppointmentsPage() {
     if (!appointmentsRef || !date) return;
     setIsSubmitting(true);
 
-    // Combine date and time
     const [hours, minutes] = formData.time.split(':');
     const appointmentDate = new Date(date);
     appointmentDate.setHours(parseInt(hours), parseInt(minutes));
 
     const newAppointment = {
-      patientId: "demo-patient", // Simplified for MVP
+      patientId: "demo-patient", 
       patientName: formData.patientName,
-      doctorId: "demo-doctor", // Simplified for MVP
+      doctorId: "demo-doctor", 
       doctorName: formData.doctorName,
       appointmentDateTime: appointmentDate.toISOString(),
       status: 'Confirmed',
@@ -134,7 +140,7 @@ export default function AppointmentsPage() {
   );
 
   return (
-    <DashboardShell user={{ name: user?.email?.split('@')[0] || "Staff", role: user?.role || "receptionist" }}>
+    <DashboardShell user={{ name: userProfile?.fullName || user?.email?.split('@')[0] || "Staff", role: userProfile?.role || "receptionist" }}>
       <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
           <div>

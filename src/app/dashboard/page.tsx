@@ -1,3 +1,4 @@
+
 "use client"
 
 import React, { useState } from 'react';
@@ -65,29 +66,31 @@ const roomAvailability = [
 
 export default function Dashboard() {
   const { firestore, user, isUserLoading } = useFirebase();
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
   const [activitySearch, setActivitySearch] = useState('');
 
+  // Fetch user profile first to ensure security rules see the staff status
   const userProfileRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return doc(firestore, 'users', user.uid);
   }, [firestore, user]);
-  const { data: userProfile } = useDoc(userProfileRef);
+  const { data: userProfile, isLoading: isLoadingProfile } = useDoc(userProfileRef);
 
   const patientsRef = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
+    // Only return ref if profile is loaded to avoid immediate permission errors
+    if (!firestore || !user || !userProfile) return null;
     return collection(firestore, 'patients');
-  }, [firestore, user]);
+  }, [firestore, user, userProfile]);
 
   const doctorsRef = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
+    if (!firestore || !user || !userProfile) return null;
     return collection(firestore, 'doctors');
-  }, [firestore, user]);
+  }, [firestore, user, userProfile]);
 
   const appointmentsRef = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
+    if (!firestore || !user || !userProfile) return null;
     return collection(firestore, 'appointments');
-  }, [firestore, user]);
+  }, [firestore, user, userProfile]);
 
   const recentAppointmentsQuery = useMemoFirebase(() => {
     if (!appointmentsRef) return null;
@@ -108,10 +111,13 @@ export default function Dashboard() {
     avatar: `https://picsum.photos/seed/${user?.uid || 'admin'}/100/100`
   };
 
-  if (isUserLoading) {
+  if (isUserLoading || isLoadingProfile) {
     return (
       <div className="flex h-screen items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        <div className="flex flex-col items-center gap-4">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          <p className="text-sm text-muted-foreground">Synchronizing clinical profile...</p>
+        </div>
       </div>
     );
   }

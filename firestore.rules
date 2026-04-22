@@ -38,12 +38,12 @@ service cloud.firestore {
 
     /**
      * Staff access helper. 
-     * Optimized to check the primary 'users' collection first.
+     * Simplified to ensure reliability during initial login synchronization.
      */
     function isStaff() {
       return isSignedIn() && (
         exists(/databases/$(database)/documents/users/$(request.auth.uid)) ||
-        exists(/databases/$(database)/documents/doctors/$(request.auth.uid))
+        isDoctor() || isAdmin() || isReceptionist() || isNurse() || isPharmacist() || isLabTech() || isAccountant()
       );
     }
 

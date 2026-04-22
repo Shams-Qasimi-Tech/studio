@@ -178,6 +178,10 @@ export const translations = {
     searchByPatientOrTest: 'Search by patient name or test type...',
     requested: 'Requested',
     process: 'Process',
+    // Billing Specific
+    billingAndInvoices: 'Billing & Invoices',
+    billingModuleComingSoon: 'Financial management and invoicing module coming soon.',
+    accountant: 'Accountant',
     dir: 'ltr' as const
   },
   fa: {
@@ -356,6 +360,10 @@ export const translations = {
     searchByPatientOrTest: 'جستجو بر اساس نام بیمار یا نوع آزمایش...',
     requested: 'تاریخ درخواست',
     process: 'پردازش',
+    // Billing Specific
+    billingAndInvoices: 'صورتحساب و فاکتورها',
+    billingModuleComingSoon: 'ماژول مدیریت مالی و صدور فاکتور به زودی اضافه خواهد شد.',
+    accountant: 'حسابدار',
     dir: 'rtl' as const
   }
 };

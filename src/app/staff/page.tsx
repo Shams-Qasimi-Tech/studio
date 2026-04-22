@@ -33,7 +33,8 @@ import {
   CheckCircle2,
   XCircle,
   Phone,
-  Users
+  Users,
+  Eye
 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import {
@@ -60,7 +61,7 @@ import {
   DropdownMenuTrigger 
 } from '@/components/ui/dropdown-menu';
 import { useToast } from "@/hooks/use-toast";
-import { useFirebase, useCollection, useDoc, useMemoFirebase, addDocumentNonBlocking } from '@/firebase';
+import { useFirebase, useCollection, useDoc, useMemoFirebase, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, serverTimestamp, query, orderBy, doc } from 'firebase/firestore';
 import { ROLE_LABELS, UserRole } from '@/lib/constants';
 
@@ -71,6 +72,8 @@ export default function StaffPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [roleFilter, setRoleFilter] = useState<string>('all');
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
+  const [isViewDialogOpen, setIsViewDialogOpen] = useState(false);
+  const [selectedStaff, setSelectedStaff] = useState<any>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Fetch current user profile to verify admin status
@@ -121,8 +124,6 @@ export default function StaffPage() {
       updatedAt: serverTimestamp(),
     };
 
-    // In a real app, this would trigger a cloud function to create the auth user
-    // For this prototype, we simulate adding the record
     addDocumentNonBlocking(usersRef, newStaffData)
       .then(() => {
         setIsSubmitting(false);
@@ -139,6 +140,30 @@ export default function StaffPage() {
           description: `${formData.fullName} has been registered as a ${ROLE_LABELS[formData.role]}.`,
         });
       });
+  };
+
+  const toggleStaffStatus = (staff: any) => {
+    if (!firestore) return;
+    const staffRef = doc(firestore, 'users', staff.id);
+    const newStatus = !staff.isActive;
+    
+    updateDocumentNonBlocking(staffRef, { 
+      isActive: newStatus,
+      updatedAt: serverTimestamp() 
+    });
+
+    toast({
+      title: newStatus ? "Staff Activated" : "Staff Deactivated",
+      description: `${staff.fullName}'s account status has been updated.`,
+    });
+  };
+
+  const handleOpenView = (staff: any) => {
+    setSelectedStaff(staff);
+    // Use timeout to prevent focus collision between dropdown and dialog
+    setTimeout(() => {
+      setIsViewDialogOpen(true);
+    }, 100);
   };
 
   const filteredStaff = (staffMembers || []).filter(staff => {
@@ -353,14 +378,15 @@ export default function StaffPage() {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
-                            <DropdownMenuItem className="text-xs font-medium cursor-pointer">
-                              <User className="mr-2 h-3 w-3" /> View Profile
+                            <DropdownMenuItem onSelect={() => handleOpenView(staff)} className="text-xs font-medium cursor-pointer">
+                              <Eye className="mr-2 h-3 w-3 text-primary" /> View Details
                             </DropdownMenuItem>
-                            <DropdownMenuItem className="text-xs font-medium cursor-pointer">
-                              <Shield className="mr-2 h-3 w-3" /> Adjust Roles
-                            </DropdownMenuItem>
-                            <DropdownMenuItem className="text-xs font-medium cursor-pointer text-destructive hover:text-destructive">
-                              <XCircle className="mr-2 h-3 w-3" /> Deactivate Account
+                            <DropdownMenuItem onSelect={() => toggleStaffStatus(staff)} className="text-xs font-medium cursor-pointer">
+                              {staff.isActive !== false ? (
+                                <><XCircle className="mr-2 h-3 w-3 text-destructive" /> Deactivate Account</>
+                              ) : (
+                                <><CheckCircle2 className="mr-2 h-3 w-3 text-primary" /> Activate Account</>
+                              )}
                             </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
@@ -382,6 +408,80 @@ export default function StaffPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Staff View Dialog */}
+      <Dialog open={isViewDialogOpen} onOpenChange={setIsViewDialogOpen}>
+        <DialogContent className="sm:max-w-[450px]">
+          <DialogHeader>
+            <DialogTitle className="font-headline flex items-center gap-2 text-primary">
+              <ShieldCheck className="h-5 w-5" /> Personnel Profile
+            </DialogTitle>
+            <DialogDescription>
+              Internal staff record details and system status.
+            </DialogDescription>
+          </DialogHeader>
+          {selectedStaff && (
+            <div className="space-y-6 py-4">
+              <div className="flex items-center gap-4 bg-muted/20 p-4 rounded-xl border border-primary/10">
+                <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-2xl">
+                  {selectedStaff.fullName?.[0]}
+                </div>
+                <div>
+                  <h3 className="font-bold text-lg">{selectedStaff.fullName}</h3>
+                  <Badge variant="outline" className="bg-primary/5 text-primary border-primary/20">
+                    {ROLE_LABELS[selectedStaff.role as UserRole]}
+                  </Badge>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 text-sm">
+                <div className="flex items-center justify-between p-3 rounded-lg border bg-card">
+                  <div className="flex items-center gap-2 text-muted-foreground">
+                    <Mail className="h-4 w-4" />
+                    <span>Work Email</span>
+                  </div>
+                  <span className="font-medium">{selectedStaff.email}</span>
+                </div>
+                <div className="flex items-center justify-between p-3 rounded-lg border bg-card">
+                  <div className="flex items-center gap-2 text-muted-foreground">
+                    <Phone className="h-4 w-4" />
+                    <span>Contact #</span>
+                  </div>
+                  <span className="font-medium">{selectedStaff.phoneNumber || 'Not provided'}</span>
+                </div>
+                <div className="flex items-center justify-between p-3 rounded-lg border bg-card">
+                  <div className="flex items-center gap-2 text-muted-foreground">
+                    <Shield className="h-4 w-4" />
+                    <span>System ID</span>
+                  </div>
+                  <span className="font-mono text-xs">{selectedStaff.id}</span>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between p-4 rounded-xl bg-muted/10 border border-dashed">
+                <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Current Status</span>
+                {selectedStaff.isActive !== false ? (
+                  <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200">Active Duty</Badge>
+                ) : (
+                  <Badge variant="destructive" className="bg-red-100 text-red-700 border-red-200">Inactive / Suspended</Badge>
+                )}
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsViewDialogOpen(false)}>Close Record</Button>
+            <Button 
+              variant={selectedStaff?.isActive !== false ? "destructive" : "default"}
+              onClick={() => {
+                toggleStaffStatus(selectedStaff);
+                setIsViewDialogOpen(false);
+              }}
+            >
+              {selectedStaff?.isActive !== false ? "Suspend Access" : "Restore Access"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </DashboardShell>
   );
 }

@@ -3,85 +3,111 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Activity, ShieldCheck, Mail, Lock, Loader2, UserCircle, Stethoscope, Users } from 'lucide-react';
+import { Activity, ShieldCheck, Mail, Lock, Loader2, UserCircle, Stethoscope, Users, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { useRouter } from 'next/navigation';
 import { useAuth, useFirestore } from '@/firebase';
-import { signInAnonymously } from 'firebase/auth';
-import { doc, serverTimestamp, writeBatch } from 'firebase/firestore';
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
+import { doc, serverTimestamp, writeBatch, getDoc } from 'firebase/firestore';
 
 export default function LoginPage() {
   const [loading, setLoading] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  
   const router = useRouter();
   const auth = useAuth();
   const firestore = useFirestore();
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
-    // For demo purposes, we'll just treat any email login as an admin
-    handleQuickLogin('admin');
-  };
+    if (!email || !password) {
+      setError("Please enter both email and password.");
+      return;
+    }
 
-  const handleQuickLogin = async (role: string) => {
     setLoading(true);
+    setError(null);
+
     try {
-      // Perform real Firebase Authentication
-      const userCredential = await signInAnonymously(auth);
+      let userCredential;
+      try {
+        // Attempt to sign in with credentials
+        userCredential = await signInWithEmailAndPassword(auth, email, password);
+      } catch (err: any) {
+        // For the demo environment, if the user doesn't exist, we'll create them
+        // In a production app, you would have a separate Sign Up page
+        if (err.code === 'auth/user-not-found' || err.code === 'auth/invalid-credential') {
+          try {
+            userCredential = await createUserWithEmailAndPassword(auth, email, password);
+          } catch (signUpErr: any) {
+            throw new Error(signUpErr.message || "Authentication failed.");
+          }
+        } else {
+          throw err;
+        }
+      }
+
       const user = userCredential.user;
-
-      // Determine collections based on role
-      const roleCollection = role === 'doctor' ? 'doctors' : `roles_${role.replace('-', '_')}`;
-      const roleRef = doc(firestore, roleCollection, user.uid);
+      
+      // Check if user profile already exists in Firestore
       const userRef = doc(firestore, 'users', user.uid);
-      
-      const roleData = role === 'doctor' ? {
-        id: user.uid,
-        userId: user.uid,
-        fullName: `Dr. Demo ${role.charAt(0).toUpperCase() + role.slice(1).replace('-', ' ')}`,
-        specialization: "General Practice",
-        contactNumber: "555-0100",
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      } : {
-        id: user.uid,
-        role: role,
-        fullName: `Demo ${role.charAt(0).toUpperCase() + role.slice(1).replace('-', ' ')}`,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      };
+      const userSnap = await getDoc(userRef);
 
-      const userData = {
-        id: user.uid,
-        email: `${role}@sahetmand.demo`,
-        fullName: roleData.fullName,
-        role: role,
-        isActive: true,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      };
+      if (!userSnap.exists()) {
+        /**
+         * INITIAL BOOTSTRAP:
+         * If this is a new user, we determine their role based on the email domain
+         * or default to 'admin' for the first login in this demo.
+         */
+        const role = email.includes('doctor') ? 'doctor' : 
+                     email.includes('nurse') ? 'nurse' : 
+                     email.includes('lab') ? 'lab-technician' : 'admin';
+        
+        const roleCollection = role === 'doctor' ? 'doctors' : `roles_${role.replace('-', '_')}`;
+        const roleRef = doc(firestore, roleCollection, user.uid);
+        
+        const roleData = role === 'doctor' ? {
+          id: user.uid,
+          userId: user.uid,
+          fullName: `Dr. ${email.split('@')[0]}`,
+          specialization: "General Practice",
+          contactNumber: "555-0100",
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        } : {
+          id: user.uid,
+          role: role,
+          fullName: email.split('@')[0],
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        };
 
-      /**
-       * CRITICAL BOOTSTRAP:
-       * Use a writeBatch to ensure atomicity. We write both the user profile
-       * and the role lookup record simultaneously so the security rules
-       * always see a consistent state.
-       */
-      const batch = writeBatch(firestore);
-      batch.set(userRef, userData, { merge: true });
-      batch.set(roleRef, roleData, { merge: true });
-      
-      await batch.commit();
+        const userData = {
+          id: user.uid,
+          email: user.email,
+          fullName: roleData.fullName,
+          role: role,
+          isActive: true,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        };
 
-      // Increased delay to ensure global consistency before navigation
-      await new Promise(resolve => setTimeout(resolve, 1500));
+        const batch = writeBatch(firestore);
+        batch.set(userRef, userData, { merge: true });
+        batch.set(roleRef, roleData, { merge: true });
+        await batch.commit();
+      }
 
       router.push('/dashboard');
-    } catch (error) {
-      console.error("Critical Login Error:", error);
+    } catch (err: any) {
+      console.error("Login Error:", err);
+      setError(err.message || "Failed to authenticate. Please check your credentials.");
       setLoading(false);
     }
   };
@@ -100,9 +126,16 @@ export default function LoginPage() {
         <Card className="border-none shadow-2xl">
           <CardHeader className="space-y-1">
             <CardTitle className="text-2xl font-bold font-headline">Sign In</CardTitle>
-            <CardDescription>Enter any credentials or use a demo account below</CardDescription>
+            <CardDescription>Securely access your clinical workspace</CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
+            {error && (
+              <Alert variant="destructive" className="py-2">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription className="text-xs">{error}</AlertDescription>
+              </Alert>
+            )}
+            
             <form onSubmit={handleLogin} className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="email">Work Email</Label>
@@ -114,6 +147,8 @@ export default function LoginPage() {
                     type="email" 
                     required 
                     className="pl-10"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
                   />
                 </div>
               </div>
@@ -134,6 +169,8 @@ export default function LoginPage() {
                     type="password" 
                     required 
                     className="pl-10"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
                   />
                 </div>
               </div>
@@ -149,28 +186,10 @@ export default function LoginPage() {
               </Button>
             </form>
 
-            <div className="relative">
-              <div className="absolute inset-0 flex items-center">
-                <span className="w-full border-t" />
-              </div>
-              <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-card px-2 text-muted-foreground font-semibold">Demo Quick Access</span>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-3 gap-3">
-              <Button variant="outline" size="sm" className="flex flex-col h-auto py-2 gap-1" onClick={() => handleQuickLogin('admin')} disabled={loading}>
-                <UserCircle className="h-4 w-4" />
-                <span className="text-[10px]">Admin</span>
-              </Button>
-              <Button variant="outline" size="sm" className="flex flex-col h-auto py-2 gap-1" onClick={() => handleQuickLogin('doctor')} disabled={loading}>
-                <Stethoscope className="h-4 w-4" />
-                <span className="text-[10px]">Doctor</span>
-              </Button>
-              <Button variant="outline" size="sm" className="flex flex-col h-auto py-2 gap-1" onClick={() => handleQuickLogin('receptionist')} disabled={loading}>
-                <Users className="h-4 w-4" />
-                <span className="text-[10px]">Staff</span>
-              </Button>
+            <div className="pt-2">
+              <p className="text-[10px] text-center text-muted-foreground bg-muted/50 p-2 rounded">
+                Note: New users will be automatically registered on their first login for this demo environment.
+              </p>
             </div>
           </CardContent>
           <CardFooter className="flex flex-col space-y-4 text-center">

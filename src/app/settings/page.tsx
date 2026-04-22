@@ -41,15 +41,19 @@ import { doc, serverTimestamp } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { useTheme } from '@/components/theme-context';
 import { ROLE_LABELS, UserRole } from '@/lib/constants';
+import { useLanguage } from '@/components/language-context';
+import { cn } from '@/lib/utils';
 
 export default function SettingsPage() {
   const { firestore, user } = useFirebase();
   const { toast } = useToast();
   const { theme, toggleTheme } = useTheme();
+  const { t, language } = useLanguage();
   const searchParams = useSearchParams();
   const router = useRouter();
   const hasInitialized = useRef(false);
   
+  const isRTL = language === 'fa';
   const [activeTab, setActiveTab] = useState(searchParams.get('tab') || 'profile');
 
   const userDocRef = useMemoFirebase(() => {
@@ -120,8 +124,8 @@ export default function SettingsPage() {
     setTimeout(() => {
       setIsSaving(false);
       toast({
-        title: "Profile Updated",
-        description: "Your changes have been saved to your clinical profile.",
+        title: t.profileUpdatedTitle,
+        description: t.profileUpdatedDesc,
       });
     }, 800);
   };
@@ -135,44 +139,44 @@ export default function SettingsPage() {
   return (
     <DashboardShell user={displayUser}>
       <div className="flex flex-col gap-6">
-        <div className="flex flex-col gap-4">
+        <div className={cn("flex flex-col gap-4", isRTL ? "text-right" : "")}>
           <Button 
             variant="ghost" 
             size="sm" 
-            className="w-fit -ml-2 text-muted-foreground hover:text-primary"
+            className={cn("w-fit text-muted-foreground hover:text-primary", isRTL ? "-mr-2 flex-row-reverse" : "-ml-2")}
             onClick={() => router.back()}
           >
-            <ChevronLeft className="mr-2 h-4 w-4" /> Back to Previous Page
+            <ChevronLeft className={cn("h-4 w-4", isRTL ? "ml-2 rotate-180" : "mr-2")} /> {t.backToPrevious}
           </Button>
           
           <div>
-            <h1 className="text-3xl font-bold tracking-tight font-headline">Settings</h1>
-            <p className="text-muted-foreground">Manage your account preferences and system configuration.</p>
+            <h1 className="text-3xl font-bold tracking-tight font-headline">{t.settings}</h1>
+            <p className="text-muted-foreground">{t.manageAccountPrefs}</p>
           </div>
         </div>
 
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full grid-cols-4 lg:w-[600px]">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full" dir={isRTL ? "rtl" : "ltr"}>
+          <TabsList className={cn("grid w-full grid-cols-4 lg:w-[600px]", isRTL ? "flex-row-reverse" : "")}>
             <TabsTrigger value="profile" className="flex items-center gap-2">
-              <User className="h-4 w-4" /> Profile
+              <User className="h-4 w-4" /> {t.profile}
             </TabsTrigger>
             <TabsTrigger value="system" className="flex items-center gap-2">
-              <Settings className="h-4 w-4" /> System
+              <Settings className="h-4 w-4" /> {t.system}
             </TabsTrigger>
             <TabsTrigger value="notifications" className="flex items-center gap-2">
-              <Bell className="h-4 w-4" /> Alerts
+              <Bell className="h-4 w-4" /> {t.alerts}
             </TabsTrigger>
             <TabsTrigger value="security" className="flex items-center gap-2">
-              <Shield className="h-4 w-4" /> Security
+              <Shield className="h-4 w-4" /> {t.security}
             </TabsTrigger>
           </TabsList>
 
           <TabsContent value="profile" className="mt-6">
             <Card>
-              <CardHeader>
-                <CardTitle className="font-headline">Personal Information</CardTitle>
+              <CardHeader className={isRTL ? "text-right" : ""}>
+                <CardTitle className="font-headline">{t.personalInfo}</CardTitle>
                 <CardDescription>
-                  Update your contact details, clinical role, and display name.
+                  {t.updateContactDetails}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -182,67 +186,71 @@ export default function SettingsPage() {
                   </div>
                 ) : (
                   <div className="grid gap-4 md:grid-cols-2">
-                    <div className="space-y-2">
-                      <Label htmlFor="name">Full Name</Label>
+                    <div className={cn("space-y-2", isRTL ? "text-right" : "")}>
+                      <Label htmlFor="name">{t.fullName}</Label>
                       <Input 
                         id="name" 
                         value={formData.fullName} 
                         onChange={(e) => handleInputChange('fullName', e.target.value)}
                         placeholder="Dr. John Doe"
+                        className={isRTL ? "text-right" : ""}
                       />
                     </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="email">Email Address</Label>
+                    <div className={cn("space-y-2", isRTL ? "text-right" : "")}>
+                      <Label htmlFor="email">{t.emailAddress}</Label>
                       <Input 
                         id="email" 
                         value={formData.email} 
                         onChange={(e) => handleInputChange('email', e.target.value)}
                         placeholder="name@hospital.com"
+                        className={isRTL ? "text-right" : ""}
                       />
                     </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="role">Clinical Role</Label>
+                    <div className={cn("space-y-2", isRTL ? "text-right" : "")}>
+                      <Label htmlFor="role">{t.clinicalRole}</Label>
                       <Select 
                         value={formData.role} 
                         onValueChange={(value) => handleInputChange('role', value)}
                       >
                         <SelectTrigger className="w-full">
-                          <SelectValue placeholder="Select your role" />
+                          <SelectValue placeholder={t.selectRole} />
                         </SelectTrigger>
                         <SelectContent>
                           {Object.entries(ROLE_LABELS).map(([value, label]) => (
                             <SelectItem key={value} value={value}>
-                              {label}
+                              {t[value as keyof typeof t] || label}
                             </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
                     </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="phone">Phone Number</Label>
+                    <div className={cn("space-y-2", isRTL ? "text-right" : "")}>
+                      <Label htmlFor="phone">{t.phoneNumber}</Label>
                       <Input 
                         id="phone" 
                         value={formData.phoneNumber} 
                         onChange={(e) => handleInputChange('phoneNumber', e.target.value)}
                         placeholder="+1 (555) 000-0000"
+                        className={isRTL ? "text-right" : ""}
                       />
                     </div>
-                    <div className="space-y-2 md:col-span-2">
-                      <Label htmlFor="address">Physical Address</Label>
+                    <div className={cn("space-y-2 md:col-span-2", isRTL ? "text-right" : "")}>
+                      <Label htmlFor="address">{t.address}</Label>
                       <Input 
                         id="address" 
                         value={formData.address} 
                         onChange={(e) => handleInputChange('address', e.target.value)}
                         placeholder="123 Medical Plaza, Health City"
+                        className={isRTL ? "text-right" : ""}
                       />
                     </div>
                   </div>
                 )}
               </CardContent>
-              <CardFooter className="border-t px-6 py-4">
+              <CardFooter className={cn("border-t px-6 py-4", isRTL ? "flex-row-reverse" : "")}>
                 <Button onClick={handleSaveProfile} disabled={isSaving || (isLoading && !hasInitialized.current)}>
-                  {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-                  Save Profile Changes
+                  {isSaving ? <Loader2 className={cn("h-4 w-4 animate-spin", isRTL ? "ml-2" : "mr-2")} /> : <Save className={cn("h-4 w-4", isRTL ? "ml-2" : "mr-2")} />}
+                  {t.saveProfile}
                 </Button>
               </CardFooter>
             </Card>
@@ -250,15 +258,15 @@ export default function SettingsPage() {
 
           <TabsContent value="system" className="mt-6">
             <Card>
-              <CardHeader>
-                <CardTitle className="font-headline">Appearance & System</CardTitle>
+              <CardHeader className={isRTL ? "text-right" : ""}>
+                <CardTitle className="font-headline">{t.appearanceAndSystem}</CardTitle>
                 <CardDescription>
-                  Global settings for your SahetMand experience.
+                  {t.globalSettings}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
-                <div className="flex flex-col gap-4">
-                  <Label>Interface Theme</Label>
+                <div className={cn("flex flex-col gap-4", isRTL ? "text-right" : "")}>
+                  <Label>{t.interfaceTheme}</Label>
                   <div className="grid grid-cols-2 gap-4">
                     <Button 
                       variant={theme === 'light' ? 'default' : 'outline'} 
@@ -266,7 +274,7 @@ export default function SettingsPage() {
                       onClick={() => theme !== 'light' && toggleTheme()}
                     >
                       <Sun className="h-5 w-5" />
-                      <span>Light Mode</span>
+                      <span>{t.lightMode}</span>
                     </Button>
                     <Button 
                       variant={theme === 'dark' ? 'default' : 'outline'} 
@@ -274,31 +282,31 @@ export default function SettingsPage() {
                       onClick={() => theme !== 'dark' && toggleTheme()}
                     >
                       <Moon className="h-5 w-5" />
-                      <span>Dark Mode</span>
+                      <span>{t.darkMode}</span>
                     </Button>
                   </div>
                 </div>
 
                 <div className="grid gap-4 md:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label htmlFor="hospital">Hospital Name</Label>
+                  <div className={cn("space-y-2", isRTL ? "text-right" : "")}>
+                    <Label htmlFor="hospital">{t.hospitalName}</Label>
                     <div className="relative">
-                      <Globe className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                      <Globe className={cn("absolute top-3 h-4 w-4 text-muted-foreground", isRTL ? "right-3" : "left-3")} />
                       <Input 
                         id="hospital" 
-                        className="pl-10"
+                        className={isRTL ? "pr-10 text-right" : "pl-10"}
                         value={formData.hospitalName} 
                         onChange={(e) => handleInputChange('hospitalName', e.target.value)}
                       />
                     </div>
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="timezone">System Timezone</Label>
+                  <div className={cn("space-y-2", isRTL ? "text-right" : "")}>
+                    <Label htmlFor="timezone">{t.systemTimezone}</Label>
                     <div className="relative">
-                      <Clock className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                      <Clock className={cn("absolute top-3 h-4 w-4 text-muted-foreground", isRTL ? "right-3" : "left-3")} />
                       <Input 
                         id="timezone" 
-                        className="pl-10"
+                        className={isRTL ? "pr-10 text-right" : "pl-10"}
                         value={formData.timezone} 
                         onChange={(e) => handleInputChange('timezone', e.target.value)}
                       />
@@ -311,24 +319,24 @@ export default function SettingsPage() {
 
           <TabsContent value="notifications" className="mt-6">
             <Card>
-              <CardHeader>
-                <CardTitle className="font-headline">Notification Preferences</CardTitle>
-                <CardDescription>Choose how you want to be notified about hospital activities.</CardDescription>
+              <CardHeader className={isRTL ? "text-right" : ""}>
+                <CardTitle className="font-headline">{t.notificationPrefs}</CardTitle>
+                <CardDescription>{t.chooseNotifications}</CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="space-y-4">
                   {[
-                    { title: "Appointment Reminders", desc: "Get notified 1 hour before scheduled appointments." },
-                    { title: "Lab Results Ready", desc: "Notification when new laboratory reports are uploaded." },
-                    { title: "Low Stock Alerts", desc: "Alerts when pharmacy items fall below threshold." },
-                    { title: "Admission Updates", desc: "Receive notifications about patient transfers or discharges." }
+                    { title: t.reminder_title, desc: t.reminder_desc },
+                    { title: t.lab_ready_title, desc: t.lab_ready_desc },
+                    { title: t.stock_alert_title, desc: t.stock_alert_desc },
+                    { title: t.admission_update_title, desc: t.admission_update_desc }
                   ].map((item, i) => (
-                    <div key={i} className="flex items-center justify-between p-3 rounded-lg border bg-muted/20">
-                      <div>
+                    <div key={i} className={cn("flex items-center justify-between p-3 rounded-lg border bg-muted/20", isRTL ? "flex-row-reverse" : "")}>
+                      <div className={isRTL ? "text-right" : ""}>
                         <p className="font-medium text-sm">{item.title}</p>
                         <p className="text-xs text-muted-foreground">{item.desc}</p>
                       </div>
-                      <Button variant="outline" size="sm">Enabled</Button>
+                      <Button variant="outline" size="sm">{t.enabled}</Button>
                     </div>
                   ))}
                 </div>
@@ -338,17 +346,17 @@ export default function SettingsPage() {
 
           <TabsContent value="security" className="mt-6">
             <Card>
-              <CardHeader>
-                <CardTitle className="font-headline">Security & Access</CardTitle>
-                <CardDescription>Manage password and authentication settings.</CardDescription>
+              <CardHeader className={isRTL ? "text-right" : ""}>
+                <CardTitle className="font-headline">{t.securityAndAccess}</CardTitle>
+                <CardDescription>{t.managePassword}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="p-4 rounded-lg bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-900/30 text-yellow-800 dark:text-yellow-200 text-sm">
-                  <strong>Demo Mode Notice:</strong> Password changes are disabled for anonymous demo accounts.
+                <div className={cn("p-4 rounded-lg bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-900/30 text-yellow-800 dark:text-yellow-200 text-sm", isRTL ? "text-right" : "")}>
+                  <strong>{t.demoNotice}</strong>
                 </div>
-                <div className="flex flex-col gap-2">
-                  <Button variant="outline" disabled className="w-fit">Change Password</Button>
-                  <Button variant="outline" disabled className="w-fit">Enable 2FA Authentication</Button>
+                <div className={cn("flex flex-col gap-2", isRTL ? "items-end" : "")}>
+                  <Button variant="outline" disabled className="w-fit">{t.changePassword}</Button>
+                  <Button variant="outline" disabled className="w-fit">{t.enable2FA}</Button>
                 </div>
               </CardContent>
             </Card>

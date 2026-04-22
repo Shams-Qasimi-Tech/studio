@@ -1,3 +1,4 @@
+
 "use client"
 
 import React from 'react';
@@ -58,9 +59,11 @@ export function SidebarNav({ role }: { role: UserRole }) {
     }
   };
 
+  const isRTL = language === 'fa';
+
   return (
     <div className="flex h-full flex-col">
-      <div className="flex h-20 items-center gap-3 px-8">
+      <div className={cn("flex h-20 items-center gap-3 px-8", isRTL ? "flex-row-reverse" : "")}>
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
           <Activity className="h-6 w-6" />
         </div>
@@ -82,7 +85,7 @@ export function SidebarNav({ role }: { role: UserRole }) {
                   isActive 
                     ? "bg-primary text-white shadow-lg shadow-primary/20" 
                     : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
-                  language === 'fa' && "flex-row-reverse text-right"
+                  isRTL ? "flex-row-reverse text-right" : ""
                 )}
               >
                 <item.icon className={cn("h-5 w-5", isActive ? "text-white" : "text-muted-foreground group-hover:text-primary")} />
@@ -97,7 +100,7 @@ export function SidebarNav({ role }: { role: UserRole }) {
           onClick={handleLogout}
           className={cn(
             "flex w-full items-center gap-4 rounded-xl px-4 py-3 text-sm font-semibold text-muted-foreground transition-all hover:bg-destructive/10 hover:text-destructive",
-            language === 'fa' && "flex-row-reverse text-right"
+            isRTL ? "flex-row-reverse text-right" : ""
           )}
         >
           <LogOut className="h-5 w-5" />

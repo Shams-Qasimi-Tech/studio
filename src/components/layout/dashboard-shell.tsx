@@ -43,6 +43,7 @@ import Link from 'next/link';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useLanguage } from '@/components/language-context';
 import { useTheme } from '@/components/theme-context';
+import { cn } from '@/lib/utils';
 
 interface DashboardShellProps {
   children: React.ReactNode;
@@ -82,7 +83,6 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
   const unreadCount = notifications?.filter(n => !n.isRead).length || 0;
 
   const patientsRef = useMemoFirebase(() => {
-    // Only fetch if profile is confirmed to avoid early permission errors
     if (!firestore || !user || !userProfile) return null;
     return collection(firestore, 'patients');
   }, [firestore, user, userProfile]);
@@ -106,9 +106,11 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
     setLanguage(language === 'en' ? 'fa' : 'en');
   };
 
+  const isRTL = language === 'fa';
+
   return (
-    <div className={`flex min-h-screen bg-background text-foreground ${language === 'fa' ? 'font-farsi' : ''}`}>
-      <aside className="hidden w-64 border-r bg-card lg:block">
+    <div className={cn("flex min-h-screen bg-background text-foreground", isRTL ? "font-farsi text-right" : "")}>
+      <aside className={cn("hidden w-64 border-r bg-card lg:block", isRTL ? "border-l border-r-0" : "")}>
         <SidebarNav role={displayUser.role} />
       </aside>
 
@@ -121,9 +123,9 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
                   <Menu className="h-6 w-6" />
                 </Button>
               </SheetTrigger>
-              <SheetContent side={language === 'fa' ? 'right' : 'left'} className="w-64 p-0">
+              <SheetContent side={isRTL ? 'right' : 'left'} className="w-64 p-0">
                 <SheetHeader className="sr-only">
-                  <SheetTitle>{language === 'fa' ? 'منوی ناوبری' : 'Navigation Menu'}</SheetTitle>
+                  <SheetTitle>{isRTL ? 'منوی ناوبری' : 'Navigation Menu'}</SheetTitle>
                 </SheetHeader>
                 <SidebarNav role={displayUser.role} />
               </SheetContent>
@@ -133,11 +135,11 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
               <Popover open={isSearchOpen && globalSearch.length >= 2} onOpenChange={setIsSearchOpen}>
                 <PopoverTrigger asChild>
                   <div className="relative w-full">
-                    <Search className={`absolute ${language === 'fa' ? 'right-4' : 'left-4'} top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground`} />
+                    <Search className={cn("absolute top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground", isRTL ? "right-4" : "left-4")} />
                     <Input
                       type="search"
                       placeholder={t.searchPatients}
-                      className={`${language === 'fa' ? 'pr-10 md:pr-12' : 'pl-10 md:pl-12'} h-10 md:h-12 bg-muted border-none rounded-full text-sm`}
+                      className={cn("h-10 md:h-12 bg-muted border-none rounded-full text-sm", isRTL ? "pr-10 md:pr-12 text-right" : "pl-10 md:pl-12")}
                       value={globalSearch}
                       onChange={(e) => {
                         setGlobalSearch(e.target.value);
@@ -147,33 +149,33 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
                     />
                   </div>
                 </PopoverTrigger>
-                <PopoverContent className="w-80 p-2" align={language === 'fa' ? 'end' : 'start'} onOpenAutoFocus={(e) => e.preventDefault()}>
+                <PopoverContent className="w-80 p-2" align={isRTL ? 'end' : 'start'} onOpenAutoFocus={(e) => e.preventDefault()}>
                   <div className="space-y-1">
-                    <h5 className="text-[10px] uppercase font-bold text-muted-foreground px-2 py-1 tracking-wider">{language === 'fa' ? 'نتایج بیمار' : 'Patient Results'}</h5>
+                    <h5 className={cn("text-[10px] uppercase font-bold text-muted-foreground px-2 py-1 tracking-wider", isRTL ? "text-right" : "")}>{isRTL ? 'نتایج بیمار' : 'Patient Results'}</h5>
                     {searchResults && searchResults.length > 0 ? (
                       searchResults.map((p) => (
                         <Link 
                           key={p.id} 
                           href="/patients" 
-                          className="flex items-center justify-between p-2 rounded-md hover:bg-muted transition-colors"
+                          className={cn("flex items-center justify-between p-2 rounded-md hover:bg-muted transition-colors", isRTL ? "flex-row-reverse" : "")}
                           onClick={() => {
                             setGlobalSearch('');
                             setIsSearchOpen(false);
                           }}
                         >
-                          <div className="flex items-center gap-3">
+                          <div className={cn("flex items-center gap-3", isRTL ? "flex-row-reverse" : "")}>
                             <UserCircle className="h-4 w-4 text-primary" />
-                            <div className="flex flex-col text-start">
+                            <div className={cn("flex flex-col", isRTL ? "text-right" : "text-start")}>
                               <span className="text-sm font-medium">{p.fullName}</span>
                               <span className="text-[10px] text-muted-foreground">{p.phoneNumber}</span>
                             </div>
                           </div>
-                          <ChevronRight className={`h-3 w-3 text-muted-foreground ${language === 'fa' ? 'rotate-180' : ''}`} />
+                          <ChevronRight className={cn("h-3 w-3 text-muted-foreground", isRTL ? "rotate-180" : "")} />
                         </Link>
                       ))
                     ) : (
                       <div className="p-4 text-center text-xs text-muted-foreground">
-                        {language === 'fa' ? `نتیجه‌ای برای "${globalSearch}" یافت نشد` : `No matches found for "${globalSearch}"`}
+                        {isRTL ? `نتیجه‌ای برای "${globalSearch}" یافت نشد` : `No matches found for "${globalSearch}"`}
                       </div>
                     )}
                   </div>
@@ -182,7 +184,7 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
             </div>
           </div>
 
-          <div className="flex items-center gap-2 md:gap-6">
+          <div className={cn("flex items-center gap-2 md:gap-6", isRTL ? "flex-row-reverse" : "")}>
             <Button variant="ghost" size="icon" onClick={toggleTheme} className="h-10 w-10 rounded-full bg-muted">
               {theme === 'light' ? <Moon className="h-4 w-4 text-primary" /> : <Sun className="h-4 w-4 text-primary" />}
             </Button>
@@ -192,38 +194,38 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
                 <Button variant="ghost" size="icon" className="relative h-10 w-10 md:h-12 md:w-12 rounded-full bg-muted">
                   <Bell className="h-4 w-4 md:h-5 md:w-5 text-primary" />
                   {unreadCount > 0 && (
-                    <span className={`absolute ${language === 'fa' ? 'left-1' : 'right-1'} top-1 h-4 w-4 rounded-full bg-destructive text-[10px] font-bold text-white flex items-center justify-center`}>
+                    <span className={cn("absolute top-1 h-4 w-4 rounded-full bg-destructive text-[10px] font-bold text-white flex items-center justify-center", isRTL ? "left-1" : "right-1")}>
                       {unreadCount > 9 ? '9+' : unreadCount}
                     </span>
                   )}
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="w-80 p-0" align={language === 'fa' ? 'start' : 'end'}>
-                <div className="p-4 border-b flex items-center justify-between">
+              <PopoverContent className="w-80 p-0" align={isRTL ? 'start' : 'end'}>
+                <div className={cn("p-4 border-b flex items-center justify-between", isRTL ? "flex-row-reverse" : "")}>
                   <h4 className="font-semibold text-sm">{t.notifications}</h4>
                 </div>
                 <ScrollArea className="h-[350px]">
                   {notifications?.length ? notifications.map((notif) => (
                     <div key={notif.id} className="p-4 border-b group hover:bg-muted/50">
-                      <p className="text-xs font-medium text-start">{notif.message}</p>
+                      <p className={cn("text-xs font-medium", isRTL ? "text-right" : "text-start")}>{notif.message}</p>
                     </div>
                   )) : (
                     <div className="p-8 text-center text-xs text-muted-foreground italic">
-                      No notifications yet
+                      {isRTL ? "اعلان جدیدی وجود ندارد" : "No notifications yet"}
                     </div>
                   )}
                 </ScrollArea>
               </PopoverContent>
             </Popover>
 
-            <Button variant="ghost" onClick={toggleLanguage} className="flex items-center gap-2 h-10 px-3 md:px-4 rounded-full bg-muted">
+            <Button variant="ghost" onClick={toggleLanguage} className={cn("flex items-center gap-2 h-10 px-3 md:px-4 rounded-full bg-muted", isRTL ? "flex-row-reverse" : "")}>
               <span className="text-lg md:text-xl">{language === 'en' ? '🇬🇧' : '🇮🇷'}</span>
               <span className="text-xs md:text-sm font-semibold hidden xs:inline-block">{language === 'en' ? 'EN' : 'FA'}</span>
               <ChevronDown className="h-3 w-3 md:h-4 md:w-4 opacity-50" />
             </Button>
             
-            <div className="flex items-center gap-2 md:gap-3">
-              <div className={`hidden md:flex flex-col ${language === 'fa' ? 'text-left' : 'text-right'}`}>
+            <div className={cn("flex items-center gap-2 md:gap-3", isRTL ? "flex-row-reverse" : "")}>
+              <div className={cn("hidden md:flex flex-col", isRTL ? "text-right" : "text-start")}>
                 <span className="text-sm font-bold truncate max-w-[100px]">{displayUser.name}</span>
                 <span className="text-[10px] text-muted-foreground font-medium">{ROLE_LABELS[displayUser.role]}</span>
               </div>
@@ -236,27 +238,27 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
                     </Avatar>
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent className="w-56" align="end">
+                <DropdownMenuContent className="w-56" align={isRTL ? 'start' : 'end'}>
                   <DropdownMenuLabel className="md:hidden">
-                    <div className="flex flex-col">
+                    <div className={cn("flex flex-col", isRTL ? "text-right" : "text-start")}>
                       <span className="text-sm font-bold">{displayUser.name}</span>
                       <span className="text-xs text-muted-foreground">{ROLE_LABELS[displayUser.role]}</span>
                     </div>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator className="md:hidden" />
                   <DropdownMenuItem asChild>
-                    <Link href="/settings" className="flex items-center cursor-pointer">
-                      <UserIcon className="mr-2 h-4 w-4" /> <span>{t.profile}</span>
+                    <Link href="/settings" className={cn("flex items-center cursor-pointer", isRTL ? "flex-row-reverse justify-start" : "")}>
+                      <UserIcon className={cn("h-4 w-4", isRTL ? "ml-2" : "mr-2")} /> <span>{t.profile}</span>
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
-                    <Link href="/settings?tab=system" className="flex items-center cursor-pointer">
-                      <SettingsIcon className="mr-2 h-4 w-4" /> <span>{t.settings}</span>
+                    <Link href="/settings?tab=system" className={cn("flex items-center cursor-pointer", isRTL ? "flex-row-reverse justify-start" : "")}>
+                      <SettingsIcon className={cn("h-4 w-4", isRTL ? "ml-2" : "mr-2")} /> <span>{t.settings}</span>
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={handleLogout} className="text-destructive cursor-pointer">
-                    <LogOut className="mr-2 h-4 w-4" /> <span>{t.logout}</span>
+                  <DropdownMenuItem onClick={handleLogout} className={cn("text-destructive cursor-pointer", isRTL ? "flex-row-reverse justify-start" : "")}>
+                    <LogOut className={cn("h-4 w-4", isRTL ? "ml-2" : "mr-2")} /> <span>{t.logout}</span>
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>

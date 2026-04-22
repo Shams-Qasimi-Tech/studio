@@ -66,7 +66,7 @@ const roomAvailability = [
 
 export default function Dashboard() {
   const { firestore, user, isUserLoading } = useFirebase();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [activitySearch, setActivitySearch] = useState('');
 
   // Fetch user profile first to ensure security rules see the staff status
@@ -77,7 +77,6 @@ export default function Dashboard() {
   const { data: userProfile, isLoading: isLoadingProfile } = useDoc(userProfileRef);
 
   const patientsRef = useMemoFirebase(() => {
-    // Only return ref if profile is loaded to avoid immediate permission errors
     if (!firestore || !user || !userProfile) return null;
     return collection(firestore, 'patients');
   }, [firestore, user, userProfile]);
@@ -139,25 +138,25 @@ export default function Dashboard() {
             value={isLoadingDoctors ? "..." : (doctors?.length || 40)} 
             icon={Stethoscope} 
             variant="primary"
-            trend={{ value: 3.2, isUp: true, text: "New staff this week" }}
+            trend={{ value: 3.2, isUp: true, text: language === 'fa' ? "پرسنل جدید این هفته" : "New staff this week" }}
           />
           <StatsCard 
             title={t.totalPatients} 
             value={isLoadingPatients ? "..." : (patients?.length || 14685)} 
             icon={Users} 
-            trend={{ value: 1.3, isUp: true, text: "Up from past week" }}
+            trend={{ value: 1.3, isUp: true, text: language === 'fa' ? "افزایش از هفته گذشته" : "Up from past week" }}
           />
           <StatsCard 
-            title="Revenue" 
+            title={t.revenue} 
             value="$89.4k" 
             icon={CreditCard} 
-            trend={{ value: 4.3, isUp: false, text: "Down from yesterday" }}
+            trend={{ value: 4.3, isUp: false, text: language === 'fa' ? "کاهش نسبت به دیروز" : "Down from yesterday" }}
           />
           <StatsCard 
-            title="Appointments" 
+            title={t.appointments} 
             value={isLoadingAppointments ? "..." : (appointments?.length || 1460)} 
             icon={CalendarCheck} 
-            trend={{ value: 1.8, isUp: true, text: "Daily increase" }}
+            trend={{ value: 1.8, isUp: true, text: language === 'fa' ? "افزایش روزانه" : "Daily increase" }}
           />
         </div>
 
@@ -165,15 +164,15 @@ export default function Dashboard() {
           {/* Appointment Section */}
           <Card className="lg:col-span-4 border-none shadow-sm h-full">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-lg font-bold">Recent Activity</CardTitle>
-              <Link href="/appointments" className="text-xs text-primary font-semibold hover:underline">View all</Link>
+              <CardTitle className="text-lg font-bold">{t.recentActivity}</CardTitle>
+              <Link href="/appointments" className="text-xs text-primary font-semibold hover:underline">{t.viewAll}</Link>
             </CardHeader>
             <CardContent className="space-y-4 pt-4">
               <div className="relative mb-2">
-                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                <Search className={cn("absolute top-2.5 h-4 w-4 text-muted-foreground", language === 'fa' ? "right-2.5" : "left-2.5")} />
                 <Input 
-                  placeholder="Filter activity..." 
-                  className="pl-8 h-9 text-xs" 
+                  placeholder={language === 'fa' ? "فیلتر فعالیت‌ها..." : "Filter activity..."} 
+                  className={cn("h-9 text-xs", language === 'fa' ? "pr-8" : "pl-8")} 
                   value={activitySearch}
                   onChange={(e) => setActivitySearch(e.target.value)}
                 />
@@ -188,18 +187,18 @@ export default function Dashboard() {
                         <AvatarImage src={`https://picsum.photos/seed/${appt.id}/100/100`} />
                         <AvatarFallback>{appt.doctorName?.[0] || 'D'}</AvatarFallback>
                       </Avatar>
-                      <div className="flex flex-col text-start">
+                      <div className={cn("flex flex-col", language === 'fa' ? "text-right" : "text-start")}>
                         <span className="text-sm font-bold group-hover:text-primary transition-colors">{appt.doctorName || 'Staff Physician'}</span>
                         <span className="text-[10px] text-muted-foreground font-medium">{appt.type || 'Consultation'}</span>
                       </div>
                     </div>
-                    <div className="text-right">
-                      <div className="text-[10px] font-bold text-muted-foreground uppercase">{appt.appointmentDateTime ? new Date(appt.appointmentDateTime).toLocaleDateString([], { month: 'short', day: 'numeric' }) : 'Today'}</div>
-                      <div className="text-xs font-bold">{appt.appointmentDateTime ? new Date(appt.appointmentDateTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '09:40'}</div>
+                    <div className={cn(language === 'fa' ? "text-left" : "text-right")}>
+                      <div className="text-[10px] font-bold text-muted-foreground uppercase">{appt.appointmentDateTime ? new Date(appt.appointmentDateTime).toLocaleDateString(language === 'fa' ? 'fa-IR' : 'en-US', { month: 'short', day: 'numeric' }) : 'Today'}</div>
+                      <div className="text-xs font-bold">{appt.appointmentDateTime ? new Date(appt.appointmentDateTime).toLocaleTimeString(language === 'fa' ? 'fa-IR' : 'en-US', { hour: '2-digit', minute: '2-digit' }) : '09:40'}</div>
                     </div>
                   </div>
                 )) : (
-                  <div className="p-4 text-center text-xs text-muted-foreground">No matching activity</div>
+                  <div className="p-4 text-center text-xs text-muted-foreground">{language === 'fa' ? "فعالیتی یافت نشد" : "No matching activity"}</div>
                 )}
               </div>
             </CardContent>
@@ -208,7 +207,7 @@ export default function Dashboard() {
           {/* Room Availability */}
           <Card className="lg:col-span-4 border-none shadow-sm h-full">
             <CardHeader>
-              <CardTitle className="text-lg font-bold">Room Availability</CardTitle>
+              <CardTitle className="text-lg font-bold">{t.roomAvailability}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               {roomAvailability.map((room, i) => (
@@ -228,8 +227,8 @@ export default function Dashboard() {
           {/* Most Visited Dept */}
           <Card className="lg:col-span-4 border-none shadow-sm h-full">
             <CardHeader className="flex flex-row items-center justify-between pb-0">
-              <CardTitle className="text-lg font-bold">Dept. Distribution</CardTitle>
-              <Button variant="ghost" size="sm" className="text-xs font-bold text-primary">Details</Button>
+              <CardTitle className="text-lg font-bold">{t.deptDistribution}</CardTitle>
+              <Button variant="ghost" size="sm" className="text-xs font-bold text-primary">{t.details}</Button>
             </CardHeader>
             <CardContent className="pt-0">
               <div className="h-[220px]">
@@ -259,13 +258,13 @@ export default function Dashboard() {
           {/* Reported Cases */}
           <Card className="lg:col-span-6 xl:col-span-8 border-none shadow-sm h-full">
             <CardHeader className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <CardTitle className="text-lg font-bold">Reported Cases Trends</CardTitle>
+              <CardTitle className="text-lg font-bold">{t.reportedCases}</CardTitle>
               <div className="flex items-center gap-2">
                 <Badge variant="outline" className="text-[10px] bg-primary/5 text-primary border-primary/20 px-3 h-8 rounded-lg flex items-center gap-2 cursor-pointer">
-                  Neurology <ChevronRight className="h-3 w-3 rotate-90" />
+                  {language === 'fa' ? "مغز و اعصاب" : "Neurology"} <ChevronRight className={cn("h-3 w-3", language === 'fa' ? "rotate-180" : "rotate-90")} />
                 </Badge>
                 <Badge variant="outline" className="text-[10px] hidden sm:flex px-3 h-8 rounded-lg items-center gap-2 cursor-pointer">
-                  Monthly <ChevronRight className="h-3 w-3 rotate-90" />
+                  {t.monthly} <ChevronRight className={cn("h-3 w-3", language === 'fa' ? "rotate-180" : "rotate-90")} />
                 </Badge>
               </div>
             </CardHeader>
@@ -275,7 +274,7 @@ export default function Dashboard() {
                   <LineChart data={caseData}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                     <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 600 }} dy={10} />
-                    <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 600 }} dx={-10} />
+                    <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 600 }} dx={-10} orientation={language === 'fa' ? 'right' : 'left'} />
                     <Tooltip 
                       contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
                     />
@@ -290,8 +289,8 @@ export default function Dashboard() {
           {/* Doctors List */}
           <Card className="lg:col-span-6 xl:col-span-4 border-none shadow-sm h-full">
             <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle className="text-lg font-bold">Medical Staff</CardTitle>
-              <Link href="/doctors" className="text-xs text-primary font-semibold hover:underline">Directory</Link>
+              <CardTitle className="text-lg font-bold">{t.medicalStaff}</CardTitle>
+              <Link href="/doctors" className="text-xs text-primary font-semibold hover:underline">{t.directory}</Link>
             </CardHeader>
             <CardContent className="space-y-4">
               {isLoadingDoctors ? (
@@ -303,9 +302,9 @@ export default function Dashboard() {
                       <AvatarImage src={`https://picsum.photos/seed/${doc.id}/100/100`} />
                       <AvatarFallback>{doc.fullName?.[0]}</AvatarFallback>
                     </Avatar>
-                    <div className="flex flex-col text-start">
-                      <span className="text-xs font-bold group-hover:text-primary transition-colors">{doc.fullName || 'Dr Mamun'}</span>
-                      <span className="text-[10px] text-muted-foreground font-medium">{doc.specialization || 'Psychiatrist'}</span>
+                    <div className={cn("flex flex-col", language === 'fa' ? "text-right" : "text-start")}>
+                      <span className="text-xs font-bold group-hover:text-primary transition-colors">{doc.fullName}</span>
+                      <span className="text-[10px] text-muted-foreground font-medium">{doc.specialization}</span>
                     </div>
                   </div>
                   <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100">

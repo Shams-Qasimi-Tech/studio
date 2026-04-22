@@ -28,6 +28,16 @@ export const translations = {
     profile: 'Profile',
     notifications: 'Notifications',
     switchLanguage: 'فارسی',
+    revenue: 'Revenue',
+    recentActivity: 'Recent Activity',
+    roomAvailability: 'Room Availability',
+    deptDistribution: 'Dept. Distribution',
+    reportedCases: 'Reported Cases Trends',
+    medicalStaff: 'Medical Staff',
+    viewAll: 'View all',
+    details: 'Details',
+    monthly: 'Monthly',
+    directory: 'Directory',
     dir: 'ltr' as const
   },
   fa: {
@@ -56,6 +66,16 @@ export const translations = {
     profile: 'پروفایل',
     notifications: 'اعلان‌ها',
     switchLanguage: 'English',
+    revenue: 'درآمد',
+    recentActivity: 'فعالیت‌های اخیر',
+    roomAvailability: 'دسترسی به اتاق‌ها',
+    deptDistribution: 'توزیع بخش‌ها',
+    reportedCases: 'روند پرونده‌های گزارش شده',
+    medicalStaff: 'کادر پزشکی',
+    viewAll: 'مشاهده همه',
+    details: 'جزئیات',
+    monthly: 'ماهانه',
+    directory: 'فهرست',
     dir: 'rtl' as const
   }
 };

@@ -1,4 +1,3 @@
-
 "use client"
 
 import React, { useState } from 'react';
@@ -142,8 +141,8 @@ export default function AdmissionsPage() {
           status: 'Admitted'
         });
         toast({
-          title: language === 'fa' ? "بیمار پذیرش شد" : "Patient Admitted",
-          description: language === 'fa' ? `پذیرش ${newAdmission.patientName} در بخش ${formData.wardNumber} با موفقیت انجام شد.` : `Successfully admitted ${newAdmission.patientName} to Ward ${formData.wardNumber}.`,
+          title: t.admissionCompleted || (language === 'fa' ? "بیمار پذیرش شد" : "Patient Admitted"),
+          description: language === 'fa' ? `پذیرش ${newAdmission.patientName} با موفقیت انجام شد.` : `Successfully admitted ${newAdmission.patientName}.`,
         });
       });
   };
@@ -216,7 +215,7 @@ export default function AdmissionsPage() {
                       <Label htmlFor="ward">{t.ward}</Label>
                       <Input 
                         id="ward" 
-                        placeholder="e.g. A1" 
+                        placeholder={isRTL ? "بخش" : "Ward"} 
                         value={formData.wardNumber}
                         onChange={(e) => handleInputChange('wardNumber', e.target.value)}
                         required={formData.admissionType === 'IPD'}
@@ -227,7 +226,7 @@ export default function AdmissionsPage() {
                       <Label htmlFor="room">{t.room}</Label>
                       <Input 
                         id="room" 
-                        placeholder="e.g. 102" 
+                        placeholder={isRTL ? "اتاق" : "Room"} 
                         value={formData.roomNumber}
                         onChange={(e) => handleInputChange('roomNumber', e.target.value)}
                         required={formData.admissionType === 'IPD'}
@@ -238,7 +237,7 @@ export default function AdmissionsPage() {
                       <Label htmlFor="bed">{t.bed}</Label>
                       <Input 
                         id="bed" 
-                        placeholder="e.g. B-5" 
+                        placeholder={isRTL ? "تخت" : "Bed"} 
                         value={formData.bedNumber}
                         onChange={(e) => handleInputChange('bedNumber', e.target.value)}
                         required={formData.admissionType === 'IPD'}

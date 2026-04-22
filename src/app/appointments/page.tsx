@@ -53,14 +53,18 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { useFirebase, useCollection, useDoc, useMemoFirebase, addDocumentNonBlocking } from '@/firebase';
 import { collection, serverTimestamp, query, where, orderBy, doc } from 'firebase/firestore';
+import { useLanguage } from '@/components/language-context';
 
 export default function AppointmentsPage() {
   const { firestore, user } = useFirebase();
+  const { t, language } = useLanguage();
   const [date, setDate] = useState<Date | undefined>(new Date());
   const [searchTerm, setSearchTerm] = useState('');
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
+
+  const isRTL = language === 'fa';
 
   // Fetch profile to avoid premature fetch
   const userProfileRef = useMemoFirebase(() => {
@@ -128,8 +132,8 @@ export default function AppointmentsPage() {
           reason: ''
         });
         toast({
-          title: "Appointment Booked",
-          description: `Scheduled for ${formData.patientName} with ${formData.doctorName}.`,
+          title: language === 'fa' ? "نوبت رزرو شد" : "Appointment Booked",
+          description: language === 'fa' ? `نوبت برای ${formData.patientName} با پزشک ${formData.doctorName} ثبت شد.` : `Scheduled for ${formData.patientName} with ${formData.doctorName}.`,
         });
       });
   };
@@ -142,51 +146,51 @@ export default function AppointmentsPage() {
   return (
     <DashboardShell user={{ name: userProfile?.fullName || user?.email?.split('@')[0] || "Staff", role: userProfile?.role || "receptionist" }}>
       <div className="flex flex-col gap-6">
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div>
-            <h1 className="text-2xl md:text-3xl font-bold tracking-tight font-headline">Appointments</h1>
-            <p className="text-sm text-muted-foreground">Manage doctor schedules and patient visits in real-time.</p>
+        <div className={`flex flex-col gap-4 md:flex-row md:items-center md:justify-between ${isRTL ? 'md:flex-row-reverse' : ''}`}>
+          <div className={isRTL ? 'text-right' : ''}>
+            <h1 className="text-2xl md:text-3xl font-bold tracking-tight font-headline">{t.appointments}</h1>
+            <p className="text-sm text-muted-foreground">{t.manageSchedules}</p>
           </div>
           
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
               <Button className="w-full md:w-auto bg-primary hover:bg-primary/90">
-                <Plus className="mr-2 h-4 w-4" /> Book Appointment
+                <Plus className={`${isRTL ? 'ml-2' : 'mr-2'} h-4 w-4`} /> {t.bookNewAppointment}
               </Button>
             </DialogTrigger>
             <DialogContent className="sm:max-w-[500px]">
               <form onSubmit={handleBookAppointment}>
-                <DialogHeader>
-                  <DialogTitle className="font-headline">Book New Appointment</DialogTitle>
+                <DialogHeader className={isRTL ? 'text-right' : ''}>
+                  <DialogTitle className="font-headline">{t.bookNewAppointment}</DialogTitle>
                   <DialogDescription>
-                    Fill in the details to schedule a patient visit.
+                    {t.fillDetailsToSchedule}
                   </DialogDescription>
                 </DialogHeader>
                 <div className="grid gap-4 py-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-4 items-center gap-2 sm:gap-4">
-                    <Label htmlFor="patient" className="sm:text-right">Patient</Label>
+                  <div className={`grid grid-cols-1 sm:grid-cols-4 items-center gap-2 sm:gap-4 ${isRTL ? 'flex-row-reverse' : ''}`}>
+                    <Label htmlFor="patient" className={isRTL ? 'sm:text-left' : 'sm:text-right'}>{t.patient}</Label>
                     <Input 
                       id="patient" 
-                      placeholder="Patient Name" 
+                      placeholder={t.patientNamePlaceholder} 
                       className="sm:col-span-3" 
                       required 
                       value={formData.patientName}
                       onChange={(e) => handleInputChange('patientName', e.target.value)}
                     />
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-4 items-center gap-2 sm:gap-4">
-                    <Label htmlFor="doctor" className="sm:text-right">Doctor</Label>
+                  <div className={`grid grid-cols-1 sm:grid-cols-4 items-center gap-2 sm:gap-4 ${isRTL ? 'flex-row-reverse' : ''}`}>
+                    <Label htmlFor="doctor" className={isRTL ? 'sm:text-left' : 'sm:text-right'}>{t.doctor}</Label>
                     <Input 
                       id="doctor" 
-                      placeholder="Dr. Name" 
+                      placeholder={t.doctorNamePlaceholder} 
                       className="sm:col-span-3" 
                       required 
                       value={formData.doctorName}
                       onChange={(e) => handleInputChange('doctorName', e.target.value)}
                     />
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-4 items-center gap-2 sm:gap-4">
-                    <Label htmlFor="time" className="sm:text-right">Time</Label>
+                  <div className={`grid grid-cols-1 sm:grid-cols-4 items-center gap-2 sm:gap-4 ${isRTL ? 'flex-row-reverse' : ''}`}>
+                    <Label htmlFor="time" className={isRTL ? 'sm:text-left' : 'sm:text-right'}>{t.time}</Label>
                     <Input 
                       id="time" 
                       type="time"
@@ -196,45 +200,45 @@ export default function AppointmentsPage() {
                       onChange={(e) => handleInputChange('time', e.target.value)}
                     />
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-4 items-center gap-2 sm:gap-4">
-                    <Label htmlFor="type" className="sm:text-right">Type</Label>
+                  <div className={`grid grid-cols-1 sm:grid-cols-4 items-center gap-2 sm:gap-4 ${isRTL ? 'flex-row-reverse' : ''}`}>
+                    <Label htmlFor="type" className={isRTL ? 'sm:text-left' : 'sm:text-right'}>{t.type}</Label>
                     <Select 
                       value={formData.type} 
                       onValueChange={(value) => handleInputChange('type', value)}
                     >
                       <SelectTrigger className="sm:col-span-3">
-                        <SelectValue placeholder="Select type" />
+                        <SelectValue placeholder={t.selectType} />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="Checkup">General Checkup</SelectItem>
-                        <SelectItem value="Consultation">Specialist Consultation</SelectItem>
-                        <SelectItem value="Lab Test">Laboratory Test</SelectItem>
-                        <SelectItem value="Emergency">Emergency</SelectItem>
-                        <SelectItem value="Follow-up">Follow-up</SelectItem>
+                        <SelectItem value="Checkup">{t.checkup}</SelectItem>
+                        <SelectItem value="Consultation">{t.consultation}</SelectItem>
+                        <SelectItem value="Lab Test">{t.labTest}</SelectItem>
+                        <SelectItem value="Emergency">{t.emergency}</SelectItem>
+                        <SelectItem value="Follow-up">{t.followUp}</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-4 items-center gap-2 sm:gap-4">
-                    <Label htmlFor="reason" className="sm:text-right">Reason</Label>
+                  <div className={`grid grid-cols-1 sm:grid-cols-4 items-center gap-2 sm:gap-4 ${isRTL ? 'flex-row-reverse' : ''}`}>
+                    <Label htmlFor="reason" className={isRTL ? 'sm:text-left' : 'sm:text-right'}>{t.reason}</Label>
                     <Input 
                       id="reason" 
-                      placeholder="Reason for visit" 
+                      placeholder={t.reasonPlaceholder} 
                       className="sm:col-span-3" 
                       value={formData.reason}
                       onChange={(e) => handleInputChange('reason', e.target.value)}
                     />
                   </div>
                 </div>
-                <DialogFooter className="flex-col sm:flex-row gap-2">
-                  <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={() => setIsDialogOpen(false)}>Cancel</Button>
+                <DialogFooter className={`flex-col sm:flex-row gap-2 ${isRTL ? 'sm:flex-row-reverse' : ''}`}>
+                  <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={() => setIsDialogOpen(false)}>{t.cancel}</Button>
                   <Button type="submit" className="w-full sm:w-auto" disabled={isSubmitting}>
                     {isSubmitting ? (
                       <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Booking...
+                        <Loader2 className={`${isRTL ? 'ml-2' : 'mr-2'} h-4 w-4 animate-spin`} />
+                        {t.booking}
                       </>
                     ) : (
-                      "Confirm Booking"
+                      t.confirmBooking
                     )}
                   </Button>
                 </DialogFooter>
@@ -243,11 +247,11 @@ export default function AppointmentsPage() {
           </Dialog>
         </div>
 
-        <div className="grid gap-6 grid-cols-1 lg:grid-cols-12">
+        <div className={`grid gap-6 grid-cols-1 lg:grid-cols-12 ${isRTL ? 'lg:flex-row-reverse' : ''}`}>
           {/* Calendar Sidebar */}
           <Card className="lg:col-span-4 h-fit">
             <CardHeader>
-              <CardTitle className="text-lg font-headline text-center lg:text-left">Select Date</CardTitle>
+              <CardTitle className={`text-lg font-headline text-center ${isRTL ? 'lg:text-right' : 'lg:text-left'}`}>{t.selectDate}</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="flex justify-center lg:block">
@@ -259,17 +263,17 @@ export default function AppointmentsPage() {
                 />
               </div>
               <div className="mt-6 space-y-4">
-                <h4 className="text-sm font-semibold flex items-center gap-2 text-primary">
-                  <CalendarDays className="h-4 w-4" /> Selected Date Stats
+                <h4 className={`text-sm font-semibold flex items-center gap-2 text-primary ${isRTL ? 'flex-row-reverse' : ''}`}>
+                  <CalendarDays className="h-4 w-4" /> {t.selectedDateStats}
                 </h4>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="bg-muted/50 p-3 rounded-lg">
-                    <p className="text-[10px] text-muted-foreground font-medium uppercase tracking-tight">Daily Total</p>
-                    <p className="text-lg font-bold">{filteredAppointments.length}</p>
+                    <p className={`text-[10px] text-muted-foreground font-medium uppercase tracking-tight ${isRTL ? 'text-right' : ''}`}>{t.dailyTotal}</p>
+                    <p className={`text-lg font-bold ${isRTL ? 'text-right' : ''}`}>{filteredAppointments.length}</p>
                   </div>
                   <div className="bg-primary/5 p-3 rounded-lg border border-primary/10">
-                    <p className="text-[10px] text-primary font-medium uppercase tracking-tight">Active</p>
-                    <p className="text-lg font-bold text-primary">
+                    <p className={`text-[10px] text-primary font-medium uppercase tracking-tight ${isRTL ? 'text-right' : ''}`}>{t.active}</p>
+                    <p className={`text-lg font-bold text-primary ${isRTL ? 'text-right' : ''}`}>
                       {filteredAppointments.filter(a => a.status === 'Confirmed').length}
                     </p>
                   </div>
@@ -280,37 +284,37 @@ export default function AppointmentsPage() {
 
           {/* Appointment List */}
           <div className="lg:col-span-8 flex flex-col gap-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className={`flex flex-col gap-3 sm:flex-row sm:items-center ${isRTL ? 'sm:flex-row-reverse' : ''}`}>
               <div className="relative flex-1">
-                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                <Search className={`absolute ${isRTL ? 'right-2.5' : 'left-2.5'} top-2.5 h-4 w-4 text-muted-foreground`} />
                 <Input 
-                  placeholder="Search appointments by name..." 
-                  className="pl-8 bg-card h-10" 
+                  placeholder={t.searchAppointments} 
+                  className={`${isRTL ? 'pr-8 text-right' : 'pl-8'} bg-card h-10`} 
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                 />
               </div>
               <Button variant="outline" size="sm" className="h-10">
-                <Filter className="mr-2 h-4 w-4" /> Filter
+                <Filter className={`${isRTL ? 'ml-2' : 'mr-2'} h-4 w-4`} /> {t.filter}
               </Button>
             </div>
 
             <Card className="overflow-hidden">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-lg md:text-xl font-headline">Schedule for {date?.toLocaleDateString() || 'Today'}</CardTitle>
-                <CardDescription className="text-xs">Live data fetched from Firestore</CardDescription>
+              <CardHeader className={`pb-2 ${isRTL ? 'text-right' : ''}`}>
+                <CardTitle className="text-lg md:text-xl font-headline">{t.scheduleFor} {date?.toLocaleDateString(language === 'fa' ? 'fa-IR' : 'en-US') || 'Today'}</CardTitle>
+                <CardDescription className="text-xs">{t.liveDataFetched}</CardDescription>
               </CardHeader>
               <CardContent className="p-0 sm:p-6">
                 <div className="overflow-x-auto">
                   <Table>
                     <TableHeader className="bg-muted/50 sm:bg-transparent">
                       <TableRow>
-                        <TableHead className="whitespace-nowrap">Time</TableHead>
-                        <TableHead className="whitespace-nowrap">Patient</TableHead>
-                        <TableHead className="whitespace-nowrap hidden sm:table-cell">Doctor</TableHead>
-                        <TableHead className="whitespace-nowrap hidden md:table-cell">Type</TableHead>
-                        <TableHead className="whitespace-nowrap">Status</TableHead>
-                        <TableHead className="text-right"></TableHead>
+                        <TableHead className={`whitespace-nowrap ${isRTL ? 'text-right' : ''}`}>{t.time}</TableHead>
+                        <TableHead className={`whitespace-nowrap ${isRTL ? 'text-right' : ''}`}>{t.patient}</TableHead>
+                        <TableHead className={`whitespace-nowrap hidden sm:table-cell ${isRTL ? 'text-right' : ''}`}>{t.doctor}</TableHead>
+                        <TableHead className={`whitespace-nowrap hidden md:table-cell ${isRTL ? 'text-right' : ''}`}>{t.type}</TableHead>
+                        <TableHead className={`whitespace-nowrap ${isRTL ? 'text-right' : ''}`}>{t.status}</TableHead>
+                        <TableHead className={isRTL ? 'text-left' : 'text-right'}></TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -324,29 +328,29 @@ export default function AppointmentsPage() {
                       ) : filteredAppointments.length > 0 ? (
                         filteredAppointments.map((appt) => (
                           <TableRow key={appt.id} className="group hover:bg-muted/30 transition-colors">
-                            <TableCell className="font-medium text-primary py-4">
-                              <div className="flex items-center gap-2 whitespace-nowrap">
+                            <TableCell className={`font-medium text-primary py-4 ${isRTL ? 'text-right' : ''}`}>
+                              <div className={`flex items-center gap-2 whitespace-nowrap ${isRTL ? 'flex-row-reverse' : ''}`}>
                                 <Clock className="h-3 w-3" />
                                 <span className="text-xs sm:text-sm">
-                                  {appt.appointmentDateTime ? new Date(appt.appointmentDateTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'N/A'}
+                                  {appt.appointmentDateTime ? new Date(appt.appointmentDateTime).toLocaleTimeString(language === 'fa' ? 'fa-IR' : 'en-US', { hour: '2-digit', minute: '2-digit' }) : 'N/A'}
                                 </span>
                               </div>
                             </TableCell>
-                            <TableCell className="py-4">
+                            <TableCell className={`py-4 ${isRTL ? 'text-right' : ''}`}>
                               <div className="flex flex-col">
                                 <span className="text-sm font-semibold sm:font-medium">{appt.patientName}</span>
                                 <span className="text-[10px] text-muted-foreground sm:hidden">{appt.doctorName}</span>
                               </div>
                             </TableCell>
-                            <TableCell className="text-muted-foreground hidden sm:table-cell py-4">
+                            <TableCell className={`text-muted-foreground hidden sm:table-cell py-4 ${isRTL ? 'text-right' : ''}`}>
                               <span className="text-sm">{appt.doctorName}</span>
                             </TableCell>
-                            <TableCell className="hidden md:table-cell py-4">
+                            <TableCell className={`hidden md:table-cell py-4 ${isRTL ? 'text-right' : ''}`}>
                               <Badge variant="outline" className="text-[10px] font-normal whitespace-nowrap">
-                                {appt.type || 'Checkup'}
+                                {t[appt.type?.toLowerCase() as keyof typeof t] || appt.type || t.checkup}
                               </Badge>
                             </TableCell>
-                            <TableCell className="py-4">
+                            <TableCell className={`py-4 ${isRTL ? 'text-right' : ''}`}>
                               <Badge 
                                 className="rounded-sm px-1.5 py-0 h-5 text-[10px]"
                                 variant={
@@ -355,10 +359,10 @@ export default function AppointmentsPage() {
                                   'outline'
                                 }
                               >
-                                {appt.status}
+                                {t[appt.status?.toLowerCase() as keyof typeof t] || appt.status}
                               </Badge>
                             </TableCell>
-                            <TableCell className="text-right py-4">
+                            <TableCell className={isRTL ? 'text-left py-4' : 'text-right py-4'}>
                               <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity">
                                 <MoreVertical className="h-4 w-4" />
                               </Button>
@@ -368,7 +372,7 @@ export default function AppointmentsPage() {
                       ) : (
                         <TableRow>
                           <TableCell colSpan={6} className="h-32 text-center text-muted-foreground italic">
-                            No appointments found for this selection.
+                            {t.noAppointmentsFound}
                           </TableCell>
                         </TableRow>
                       )}

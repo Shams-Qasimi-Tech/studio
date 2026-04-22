@@ -3,21 +3,30 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Activity, ShieldCheck, Mail, Lock, Loader2, UserCircle, Stethoscope, Users, AlertCircle } from 'lucide-react';
+import { Activity, ShieldCheck, Mail, Lock, Loader2, UserCircle, Stethoscope, Users, AlertCircle, Shield } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useRouter } from 'next/navigation';
 import { useAuth, useFirestore } from '@/firebase';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
 import { doc, serverTimestamp, writeBatch, getDoc } from 'firebase/firestore';
+import { UserRole, ROLE_LABELS } from '@/lib/constants';
 
 export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [selectedRole, setSelectedRole] = useState<UserRole>('admin');
   const [error, setError] = useState<string | null>(null);
   
   const router = useRouter();
@@ -41,8 +50,7 @@ export default function LoginPage() {
         userCredential = await signInWithEmailAndPassword(auth, email, password);
       } catch (err: any) {
         // For the demo environment, if the user doesn't exist, we'll create them
-        // In a production app, you would have a separate Sign Up page
-        if (err.code === 'auth/user-not-found' || err.code === 'auth/invalid-credential') {
+        if (err.code === 'auth/user-not-found' || err.code === 'auth/invalid-credential' || err.code === 'auth/invalid-login-credentials') {
           try {
             userCredential = await createUserWithEmailAndPassword(auth, email, password);
           } catch (signUpErr: any) {
@@ -62,12 +70,9 @@ export default function LoginPage() {
       if (!userSnap.exists()) {
         /**
          * INITIAL BOOTSTRAP:
-         * If this is a new user, we determine their role based on the email domain
-         * or default to 'admin' for the first login in this demo.
+         * Use the user-selected role for the first-time profile creation.
          */
-        const role = email.includes('doctor') ? 'doctor' : 
-                     email.includes('nurse') ? 'nurse' : 
-                     email.includes('lab') ? 'lab-technician' : 'admin';
+        const role = selectedRole;
         
         const roleCollection = role === 'doctor' ? 'doctors' : `roles_${role.replace('-', '_')}`;
         const roleRef = doc(firestore, roleCollection, user.uid);
@@ -75,7 +80,7 @@ export default function LoginPage() {
         const roleData = role === 'doctor' ? {
           id: user.uid,
           userId: user.uid,
-          fullName: `Dr. ${email.split('@')[0]}`,
+          fullName: email.split('@')[0].charAt(0).toUpperCase() + email.split('@')[0].slice(1),
           specialization: "General Practice",
           contactNumber: "555-0100",
           createdAt: serverTimestamp(),
@@ -83,7 +88,7 @@ export default function LoginPage() {
         } : {
           id: user.uid,
           role: role,
-          fullName: email.split('@')[0],
+          fullName: email.split('@')[0].charAt(0).toUpperCase() + email.split('@')[0].slice(1),
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         };
@@ -152,6 +157,32 @@ export default function LoginPage() {
                   />
                 </div>
               </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="role">Assign Role (New Users)</Label>
+                <div className="relative">
+                  <Shield className="absolute left-3 top-3 h-4 w-4 text-muted-foreground z-10" />
+                  <Select 
+                    value={selectedRole} 
+                    onValueChange={(value) => setSelectedRole(value as UserRole)}
+                  >
+                    <SelectTrigger className="pl-10">
+                      <SelectValue placeholder="Select your clinical role" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Object.entries(ROLE_LABELS).map(([value, label]) => (
+                        <SelectItem key={value} value={value}>
+                          {label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <p className="text-[10px] text-muted-foreground italic">
+                  Note: Role selection is only applied during your first registration.
+                </p>
+              </div>
+
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <Label htmlFor="password">Password</Label>
@@ -174,6 +205,7 @@ export default function LoginPage() {
                   />
                 </div>
               </div>
+
               <Button type="submit" className="w-full bg-primary py-6 text-lg font-semibold" disabled={loading}>
                 {loading ? (
                   <>
@@ -188,7 +220,7 @@ export default function LoginPage() {
 
             <div className="pt-2">
               <p className="text-[10px] text-center text-muted-foreground bg-muted/50 p-2 rounded">
-                Note: New users will be automatically registered on their first login for this demo environment.
+                Note: New users will be automatically registered on their first login.
               </p>
             </div>
           </CardContent>

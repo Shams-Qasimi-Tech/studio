@@ -64,10 +64,13 @@ import { useToast } from "@/hooks/use-toast";
 import { useFirebase, useCollection, useDoc, useMemoFirebase, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, serverTimestamp, query, orderBy, doc } from 'firebase/firestore';
 import { ROLE_LABELS, UserRole } from '@/lib/constants';
+import { useLanguage } from '@/components/language-context';
+import { cn } from '@/lib/utils';
 
 export default function StaffPage() {
   const { firestore, user } = useFirebase();
   const { toast } = useToast();
+  const { t, language } = useLanguage();
   
   const [searchTerm, setSearchTerm] = useState('');
   const [roleFilter, setRoleFilter] = useState<string>('all');
@@ -75,6 +78,8 @@ export default function StaffPage() {
   const [isViewDialogOpen, setIsViewDialogOpen] = useState(false);
   const [selectedStaff, setSelectedStaff] = useState<any>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const isRTL = language === 'fa';
 
   // Fetch current user profile to verify admin status
   const userProfileRef = useMemoFirebase(() => {
@@ -136,8 +141,8 @@ export default function StaffPage() {
           address: ''
         });
         toast({
-          title: "Staff Member Added",
-          description: `${formData.fullName} has been registered as a ${ROLE_LABELS[formData.role]}.`,
+          title: t.staffMemberAdded,
+          description: `${formData.fullName} ${t.registeredAs} ${t[formData.role as keyof typeof t] || formData.role}.`,
         });
       });
   };
@@ -153,14 +158,13 @@ export default function StaffPage() {
     });
 
     toast({
-      title: newStatus ? "Staff Activated" : "Staff Deactivated",
-      description: `${staff.fullName}'s account status has been updated.`,
+      title: newStatus ? t.staffActivated : t.staffDeactivated,
+      description: `${staff.fullName}: ${t.accountStatusUpdated}`,
     });
   };
 
   const handleOpenView = (staff: any) => {
     setSelectedStaff(staff);
-    // Use timeout to prevent focus collision between dropdown and dialog
     setTimeout(() => {
       setIsViewDialogOpen(true);
     }, 100);
@@ -174,95 +178,95 @@ export default function StaffPage() {
   });
 
   const displayUser = {
-    name: userProfile?.fullName || user?.email?.split('@')[0] || "Administrator",
+    name: userProfile?.fullName || user?.email?.split('@')[0] || (isRTL ? "مدیر" : "Administrator"),
     role: (userProfile?.role as UserRole) || "admin",
   };
 
   return (
     <DashboardShell user={displayUser}>
       <div className="flex flex-col gap-6">
-        <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight font-headline text-primary">Staff Administration</h1>
-            <p className="text-muted-foreground">Manage user accounts, clinical roles, and system permissions.</p>
+        <div className={cn("flex flex-col gap-2 md:flex-row md:items-center md:justify-between", isRTL ? "md:flex-row-reverse" : "")}>
+          <div className={isRTL ? "text-right" : ""}>
+            <h1 className="text-3xl font-bold tracking-tight font-headline text-primary">{t.staffAdministration}</h1>
+            <p className="text-muted-foreground">{t.manageUserAccounts}</p>
           </div>
           
           <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
             <DialogTrigger asChild>
               <Button className="bg-primary hover:bg-primary/90 shadow-md">
-                <UserPlus className="mr-2 h-4 w-4" /> Add New Staff
+                <UserPlus className={cn("h-4 w-4", isRTL ? "ml-2" : "mr-2")} /> {t.addNewStaff}
               </Button>
             </DialogTrigger>
             <DialogContent className="sm:max-w-[550px]">
               <form onSubmit={handleAddStaff}>
-                <DialogHeader>
-                  <DialogTitle className="font-headline">Register Staff Member</DialogTitle>
+                <DialogHeader className={isRTL ? "text-right" : ""}>
+                  <DialogTitle className="font-headline">{t.registerStaffMember}</DialogTitle>
                   <DialogDescription>
-                    Create a new staff profile and assign administrative or clinical roles.
+                    {t.createStaffProfile}
                   </DialogDescription>
                 </DialogHeader>
                 <div className="grid gap-4 py-4">
-                  <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="name" className="text-right text-sm">Full Name</Label>
+                  <div className={cn("grid grid-cols-4 items-center gap-4", isRTL ? "flex-row-reverse" : "")}>
+                    <Label htmlFor="name" className={cn("text-sm", isRTL ? "text-left" : "text-right")}>{t.fullName}</Label>
                     <Input 
                       id="name" 
-                      placeholder="e.g. Sarah Mitchell" 
-                      className="col-span-3" 
+                      placeholder={isRTL ? "مثلاً: سارا احمدی" : "e.g. Sarah Mitchell"} 
+                      className={cn("col-span-3", isRTL ? "text-right" : "")} 
                       required 
                       value={formData.fullName}
                       onChange={(e) => handleInputChange('fullName', e.target.value)}
                     />
                   </div>
-                  <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="email" className="text-right text-sm">Work Email</Label>
+                  <div className={cn("grid grid-cols-4 items-center gap-4", isRTL ? "flex-row-reverse" : "")}>
+                    <Label htmlFor="email" className={cn("text-sm", isRTL ? "text-left" : "text-right")}>{t.workEmail}</Label>
                     <Input 
                       id="email" 
                       type="email"
                       placeholder="s.mitchell@hospital.com" 
-                      className="col-span-3" 
+                      className={cn("col-span-3", isRTL ? "text-right" : "")} 
                       required 
                       value={formData.email}
                       onChange={(e) => handleInputChange('email', e.target.value)}
                     />
                   </div>
-                  <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="role" className="text-right text-sm">Clinical Role</Label>
+                  <div className={cn("grid grid-cols-4 items-center gap-4", isRTL ? "flex-row-reverse" : "")}>
+                    <Label htmlFor="role" className={cn("text-sm", isRTL ? "text-left" : "text-right")}>{t.clinicalRole}</Label>
                     <Select 
                       value={formData.role} 
                       onValueChange={(value) => handleInputChange('role', value)}
                       required
                     >
                       <SelectTrigger className="col-span-3">
-                        <SelectValue placeholder="Assign role" />
+                        <SelectValue placeholder={t.assignRole} />
                       </SelectTrigger>
                       <SelectContent>
                         {Object.entries(ROLE_LABELS).map(([value, label]) => (
-                          <SelectItem key={value} value={value}>{label}</SelectItem>
+                          <SelectItem key={value} value={value}>{t[value as keyof typeof t] || label}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
                   </div>
-                  <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="phone" className="text-right text-sm">Contact #</Label>
+                  <div className={cn("grid grid-cols-4 items-center gap-4", isRTL ? "flex-row-reverse" : "")}>
+                    <Label htmlFor="phone" className={cn("text-sm", isRTL ? "text-left" : "text-right")}>{t.contactHash}</Label>
                     <Input 
                       id="phone" 
                       placeholder="555-0199" 
-                      className="col-span-3" 
+                      className={cn("col-span-3", isRTL ? "text-right" : "")} 
                       value={formData.phoneNumber}
                       onChange={(e) => handleInputChange('phoneNumber', e.target.value)}
                     />
                   </div>
                 </div>
-                <DialogFooter>
-                  <Button type="button" variant="outline" onClick={() => setIsAddDialogOpen(false)}>Cancel</Button>
+                <DialogFooter className={isRTL ? "flex-row-reverse" : ""}>
+                  <Button type="button" variant="outline" onClick={() => setIsAddDialogOpen(false)}>{t.cancel}</Button>
                   <Button type="submit" disabled={isSubmitting}>
                     {isSubmitting ? (
                       <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Saving...
+                        <Loader2 className={cn("h-4 w-4 animate-spin", isRTL ? "ml-2" : "mr-2")} />
+                        {t.saving}
                       </>
                     ) : (
-                      "Complete Registration"
+                      t.completeRegistration
                     )}
                   </Button>
                 </DialogFooter>
@@ -272,25 +276,25 @@ export default function StaffPage() {
         </div>
 
         {/* Filters */}
-        <div className="flex flex-col gap-4 md:flex-row md:items-center">
+        <div className={cn("flex flex-col gap-4 md:flex-row md:items-center", isRTL ? "md:flex-row-reverse" : "")}>
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+            <Search className={cn("absolute top-3 h-4 w-4 text-muted-foreground", isRTL ? "right-3" : "left-3")} />
             <Input 
-              placeholder="Search by name or email..." 
-              className="pl-10 bg-card" 
+              placeholder={t.searchByNameEmail} 
+              className={cn("bg-card", isRTL ? "pr-10 text-right" : "pl-10")} 
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
           <Select value={roleFilter} onValueChange={setRoleFilter}>
-            <SelectTrigger className="w-full md:w-[200px] bg-card">
-              <Filter className="mr-2 h-4 w-4 text-muted-foreground" />
-              <SelectValue placeholder="All Roles" />
+            <SelectTrigger className={cn("w-full md:w-[200px] bg-card", isRTL ? "flex-row-reverse" : "")}>
+              <Filter className={cn("h-4 w-4 text-muted-foreground", isRTL ? "ml-2" : "mr-2")} />
+              <SelectValue placeholder={t.allRoles} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Personnel</SelectItem>
+              <SelectItem value="all">{t.allPersonnel}</SelectItem>
               {Object.entries(ROLE_LABELS).map(([value, label]) => (
-                <SelectItem key={value} value={value}>{label}</SelectItem>
+                <SelectItem key={value} value={value}>{t[value as keyof typeof t] || label}</SelectItem>
               ))}
             </SelectContent>
           </Select>
@@ -298,21 +302,21 @@ export default function StaffPage() {
 
         {/* Staff Table */}
         <Card className="border-none shadow-sm overflow-hidden">
-          <CardHeader className="bg-primary/5 pb-4">
-            <CardTitle className="text-lg font-headline flex items-center gap-2">
-              <ShieldCheck className="h-5 w-5 text-primary" /> Personnel Directory
+          <CardHeader className={cn("bg-primary/5 pb-4", isRTL ? "text-right" : "")}>
+            <CardTitle className={cn("text-lg font-headline flex items-center gap-2", isRTL ? "flex-row-reverse" : "")}>
+              <ShieldCheck className="h-5 w-5 text-primary" /> {t.personnelDirectory}
             </CardTitle>
-            <CardDescription>A complete list of all authorized hospital staff and their system roles.</CardDescription>
+            <CardDescription>{t.personnelDescription}</CardDescription>
           </CardHeader>
           <CardContent className="p-0">
             <Table>
               <TableHeader className="bg-muted/30">
                 <TableRow>
-                  <TableHead>Staff Member</TableHead>
-                  <TableHead>Assigned Role</TableHead>
-                  <TableHead>Contact Info</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  <TableHead className={isRTL ? "text-right" : ""}>{t.staffMember}</TableHead>
+                  <TableHead className={isRTL ? "text-right" : ""}>{t.assignedRole}</TableHead>
+                  <TableHead className={isRTL ? "text-right" : ""}>{t.contactInfo}</TableHead>
+                  <TableHead className={isRTL ? "text-right" : ""}>{t.status}</TableHead>
+                  <TableHead className={isRTL ? "text-left" : "text-right"}>{t.actions}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -321,19 +325,19 @@ export default function StaffPage() {
                     <TableCell colSpan={5} className="h-32 text-center">
                       <div className="flex flex-col items-center gap-2">
                         <Loader2 className="h-6 w-6 animate-spin text-primary" />
-                        <span className="text-xs text-muted-foreground">Synchronizing staff records...</span>
+                        <span className="text-xs text-muted-foreground">{t.synchronizingStaff}</span>
                       </div>
                     </TableCell>
                   </TableRow>
                 ) : filteredStaff.length > 0 ? (
                   filteredStaff.map((staff) => (
                     <TableRow key={staff.id} className="group hover:bg-muted/10 transition-colors">
-                      <TableCell>
-                        <div className="flex items-center gap-3">
+                      <TableCell className={isRTL ? "text-right" : ""}>
+                        <div className={cn("flex items-center gap-3", isRTL ? "flex-row-reverse" : "")}>
                           <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold">
                             {staff.fullName?.[0] || 'S'}
                           </div>
-                          <div className="flex flex-col">
+                          <div className={cn("flex flex-col", isRTL ? "text-right" : "text-start")}>
                             <span className="font-semibold text-foreground">{staff.fullName}</span>
                             <span className="text-[10px] text-muted-foreground flex items-center gap-1 uppercase tracking-tight font-bold">
                               {staff.id.slice(0, 8)}
@@ -341,51 +345,51 @@ export default function StaffPage() {
                           </div>
                         </div>
                       </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
+                      <TableCell className={isRTL ? "text-right" : ""}>
+                        <div className={cn("flex items-center gap-2", isRTL ? "flex-row-reverse" : "")}>
                           <Shield className="h-3 w-3 text-primary/60" />
-                          <span className="text-sm font-medium">{ROLE_LABELS[staff.role as UserRole] || staff.role}</span>
+                          <span className="text-sm font-medium">{t[staff.role as keyof typeof t] || ROLE_LABELS[staff.role as UserRole] || staff.role}</span>
                         </div>
                       </TableCell>
-                      <TableCell>
-                        <div className="flex flex-col gap-1">
-                          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <TableCell className={isRTL ? "text-right" : ""}>
+                        <div className={cn("flex flex-col gap-1", isRTL ? "items-end" : "")}>
+                          <div className={cn("flex items-center gap-2 text-xs text-muted-foreground", isRTL ? "flex-row-reverse" : "")}>
                             <Mail className="h-3 w-3" /> {staff.email}
                           </div>
                           {staff.phoneNumber && (
-                            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                            <div className={cn("flex items-center gap-2 text-xs text-muted-foreground", isRTL ? "flex-row-reverse" : "")}>
                               <Phone className="h-3 w-3" /> {staff.phoneNumber}
                             </div>
                           )}
                         </div>
                       </TableCell>
-                      <TableCell>
+                      <TableCell className={isRTL ? "text-right" : ""}>
                         {staff.isActive !== false ? (
-                          <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 flex items-center gap-1 h-6">
-                            <CheckCircle2 className="h-3 w-3" /> Active
+                          <Badge className={cn("bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 flex items-center gap-1 h-6", isRTL ? "flex-row-reverse" : "")}>
+                            <CheckCircle2 className="h-3 w-3" /> {t.activeDuty}
                           </Badge>
                         ) : (
-                          <Badge variant="outline" className="text-muted-foreground flex items-center gap-1 h-6">
-                            <XCircle className="h-3 w-3" /> Inactive
+                          <Badge variant="outline" className={cn("text-muted-foreground flex items-center gap-1 h-6", isRTL ? "flex-row-reverse" : "")}>
+                            <XCircle className="h-3 w-3" /> {t.inactiveSuspended}
                           </Badge>
                         )}
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className={isRTL ? "text-left" : "text-right"}>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity">
                               <MoreVertical className="h-4 w-4" />
                             </Button>
                           </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem onSelect={() => handleOpenView(staff)} className="text-xs font-medium cursor-pointer">
-                              <Eye className="mr-2 h-3 w-3 text-primary" /> View Details
+                          <DropdownMenuContent align={isRTL ? "start" : "end"}>
+                            <DropdownMenuItem onSelect={() => handleOpenView(staff)} className={cn("text-xs font-medium cursor-pointer", isRTL ? "flex-row-reverse" : "")}>
+                              <Eye className={cn("h-3 w-3 text-primary", isRTL ? "ml-2" : "mr-2")} /> {t.viewDetails}
                             </DropdownMenuItem>
-                            <DropdownMenuItem onSelect={() => toggleStaffStatus(staff)} className="text-xs font-medium cursor-pointer">
+                            <DropdownMenuItem onSelect={() => toggleStaffStatus(staff)} className={cn("text-xs font-medium cursor-pointer", isRTL ? "flex-row-reverse" : "")}>
                               {staff.isActive !== false ? (
-                                <><XCircle className="mr-2 h-3 w-3 text-destructive" /> Deactivate Account</>
+                                <><XCircle className={cn("h-3 w-3 text-destructive", isRTL ? "ml-2" : "mr-2")} /> {t.deactivateAccount}</>
                               ) : (
-                                <><CheckCircle2 className="mr-2 h-3 w-3 text-primary" /> Activate Account</>
+                                <><CheckCircle2 className={cn("h-3 w-3 text-primary", isRTL ? "ml-2" : "mr-2")} /> {t.activateAccount}</>
                               )}
                             </DropdownMenuItem>
                           </DropdownMenuContent>
@@ -398,7 +402,7 @@ export default function StaffPage() {
                     <TableCell colSpan={5} className="h-32 text-center">
                       <div className="flex flex-col items-center justify-center text-muted-foreground gap-2">
                         <Users className="h-8 w-8 opacity-20" />
-                        <p className="italic">No staff members found matching your criteria.</p>
+                        <p className="italic">{t.noStaffFound}</p>
                       </div>
                     </TableCell>
                   </TableRow>
@@ -412,64 +416,64 @@ export default function StaffPage() {
       {/* Staff View Dialog */}
       <Dialog open={isViewDialogOpen} onOpenChange={setIsViewDialogOpen}>
         <DialogContent className="sm:max-w-[450px]">
-          <DialogHeader>
-            <DialogTitle className="font-headline flex items-center gap-2 text-primary">
-              <ShieldCheck className="h-5 w-5" /> Personnel Profile
+          <DialogHeader className={isRTL ? "text-right" : ""}>
+            <DialogTitle className={cn("font-headline flex items-center gap-2 text-primary", isRTL ? "flex-row-reverse" : "")}>
+              <ShieldCheck className="h-5 w-5" /> {t.personnelProfile}
             </DialogTitle>
             <DialogDescription>
-              Internal staff record details and system status.
+              {t.internalStaffRecord}
             </DialogDescription>
           </DialogHeader>
           {selectedStaff && (
             <div className="space-y-6 py-4">
-              <div className="flex items-center gap-4 bg-muted/20 p-4 rounded-xl border border-primary/10">
+              <div className={cn("flex items-center gap-4 bg-muted/20 p-4 rounded-xl border border-primary/10", isRTL ? "flex-row-reverse" : "")}>
                 <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-2xl">
                   {selectedStaff.fullName?.[0]}
                 </div>
-                <div>
+                <div className={isRTL ? "text-right" : ""}>
                   <h3 className="font-bold text-lg">{selectedStaff.fullName}</h3>
                   <Badge variant="outline" className="bg-primary/5 text-primary border-primary/20">
-                    {ROLE_LABELS[selectedStaff.role as UserRole]}
+                    {t[selectedStaff.role as keyof typeof t] || ROLE_LABELS[selectedStaff.role as UserRole] || selectedStaff.role}
                   </Badge>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 gap-3 text-sm">
-                <div className="flex items-center justify-between p-3 rounded-lg border bg-card">
-                  <div className="flex items-center gap-2 text-muted-foreground">
+                <div className={cn("flex items-center justify-between p-3 rounded-lg border bg-card", isRTL ? "flex-row-reverse" : "")}>
+                  <div className={cn("flex items-center gap-2 text-muted-foreground", isRTL ? "flex-row-reverse" : "")}>
                     <Mail className="h-4 w-4" />
-                    <span>Work Email</span>
+                    <span>{t.workEmail}</span>
                   </div>
                   <span className="font-medium">{selectedStaff.email}</span>
                 </div>
-                <div className="flex items-center justify-between p-3 rounded-lg border bg-card">
-                  <div className="flex items-center gap-2 text-muted-foreground">
+                <div className={cn("flex items-center justify-between p-3 rounded-lg border bg-card", isRTL ? "flex-row-reverse" : "")}>
+                  <div className={cn("flex items-center gap-2 text-muted-foreground", isRTL ? "flex-row-reverse" : "")}>
                     <Phone className="h-4 w-4" />
-                    <span>Contact #</span>
+                    <span>{t.contactHash}</span>
                   </div>
-                  <span className="font-medium">{selectedStaff.phoneNumber || 'Not provided'}</span>
+                  <span className="font-medium">{selectedStaff.phoneNumber || (isRTL ? "ارائه نشده" : "Not provided")}</span>
                 </div>
-                <div className="flex items-center justify-between p-3 rounded-lg border bg-card">
-                  <div className="flex items-center gap-2 text-muted-foreground">
+                <div className={cn("flex items-center justify-between p-3 rounded-lg border bg-card", isRTL ? "flex-row-reverse" : "")}>
+                  <div className={cn("flex items-center gap-2 text-muted-foreground", isRTL ? "flex-row-reverse" : "")}>
                     <Shield className="h-4 w-4" />
-                    <span>System ID</span>
+                    <span>{t.systemId}</span>
                   </div>
                   <span className="font-mono text-xs">{selectedStaff.id}</span>
                 </div>
               </div>
 
-              <div className="flex items-center justify-between p-4 rounded-xl bg-muted/10 border border-dashed">
-                <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Current Status</span>
+              <div className={cn("flex items-center justify-between p-4 rounded-xl bg-muted/10 border border-dashed", isRTL ? "flex-row-reverse" : "")}>
+                <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground">{t.currentStatus}</span>
                 {selectedStaff.isActive !== false ? (
-                  <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200">Active Duty</Badge>
+                  <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200">{t.activeDuty}</Badge>
                 ) : (
-                  <Badge variant="destructive" className="bg-red-100 text-red-700 border-red-200">Inactive / Suspended</Badge>
+                  <Badge variant="destructive" className="bg-red-100 text-red-700 border-red-200">{t.inactiveSuspended}</Badge>
                 )}
               </div>
             </div>
           )}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsViewDialogOpen(false)}>Close Record</Button>
+          <DialogFooter className={isRTL ? "flex-row-reverse" : ""}>
+            <Button variant="outline" onClick={() => setIsViewDialogOpen(false)}>{t.closeRecord}</Button>
             <Button 
               variant={selectedStaff?.isActive !== false ? "destructive" : "default"}
               onClick={() => {
@@ -477,7 +481,7 @@ export default function StaffPage() {
                 setIsViewDialogOpen(false);
               }}
             >
-              {selectedStaff?.isActive !== false ? "Suspend Access" : "Restore Access"}
+              {selectedStaff?.isActive !== false ? t.suspendAccess : t.restoreAccess}
             </Button>
           </DialogFooter>
         </DialogContent>

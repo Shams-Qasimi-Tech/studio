@@ -263,6 +263,7 @@ export const translations = {
     // Auth Errors
     emailAlreadyInUse: 'This email is already registered. Please login instead.',
     userNotFound: 'No user found with these credentials. Please register first.',
+    invalidCredentials: 'The email or password you entered is incorrect.',
     wrongPassword: 'The password you entered is incorrect.',
     invalidCredential: 'The credentials provided are invalid.',
     weakPassword: 'The password must be at least 6 characters long.',
@@ -530,6 +531,7 @@ export const translations = {
     // Auth Errors
     emailAlreadyInUse: 'این ایمیل قبلاً ثبت شده است. لطفاً وارد شوید.',
     userNotFound: 'کاربری با این مشخصات یافت نشد. لطفاً ابتدا ثبت‌نام کنید.',
+    invalidCredentials: 'ایمیل یا رمز عبور وارد شده اشتباه است.',
     wrongPassword: 'رمز عبور وارد شده اشتباه است.',
     invalidCredential: 'اطلاعات وارد شده نامعتبر است.',
     weakPassword: 'رمز عبور باید حداقل ۶ کاراکتر باشد.',

@@ -2,8 +2,7 @@
 "use client"
 
 import React, { useState } from 'react';
-import Link from 'next/link';
-import { Activity, ShieldCheck, Mail, Lock, Loader2, UserCircle, Stethoscope, Users, AlertCircle, Shield, UserPlus, LogIn } from 'lucide-react';
+import { Activity, ShieldCheck, Mail, Lock, Loader2, UserCircle, AlertCircle, UserPlus, LogIn, Shield } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -25,7 +24,7 @@ import {
 import { useRouter } from 'next/navigation';
 import { useAuth, useFirestore } from '@/firebase';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
-import { doc, serverTimestamp, writeBatch, getDoc } from 'firebase/firestore';
+import { doc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { UserRole, ROLE_LABELS } from '@/lib/constants';
 import { useLanguage } from '@/components/language-context';
 import { cn } from '@/lib/utils';
@@ -59,10 +58,10 @@ export default function AuthPage() {
       await signInWithEmailAndPassword(auth, email, password);
       router.push('/dashboard');
     } catch (err: any) {
-      console.error("Login Error:", err);
-      let message = err.message;
+      // Do not use console.error to avoid triggering dev error overlays
+      let message = t.invalidCredentials;
       if (err.code === 'auth/user-not-found' || err.code === 'auth/invalid-credential') {
-        message = t.userNotFound;
+        message = t.invalidCredentials;
       } else if (err.code === 'auth/wrong-password') {
         message = t.wrongPassword;
       } else if (err.code === 'auth/invalid-email') {
@@ -129,7 +128,6 @@ export default function AuthPage() {
 
       router.push('/dashboard');
     } catch (err: any) {
-      console.error("Registration Error:", err);
       let message = err.message;
       if (err.code === 'auth/email-already-in-use') {
         message = t.emailAlreadyInUse;

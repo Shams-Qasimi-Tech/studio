@@ -24,11 +24,12 @@ import {
 import { useRouter } from 'next/navigation';
 import { useAuth, useFirestore, useUser } from '@/firebase';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
-import { doc, getDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { UserRole, ROLE_LABELS } from '@/lib/constants';
 import { useLanguage } from '@/components/language-context';
 import { cn } from '@/lib/utils';
-import { setDocumentNonBlocking } from '@/firebase';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 export default function AuthPage() {
   const { t, language } = useLanguage();
@@ -84,8 +85,6 @@ export default function AuthPage() {
       const userSnap = await getDoc(userRef);
 
       if (!userSnap.exists()) {
-        // Recovery logic: if user exists in Auth but not in Firestore, 
-        // we might be in a state where registration failed halfway.
         await signOut(auth);
         setError(language === 'fa' 
           ? "حساب کاربری یافت شد اما پروفایل بالینی ثبت نشده است. لطفاً ثبت‌نام کنید." 
@@ -94,18 +93,36 @@ export default function AuthPage() {
         return;
       }
 
-      // If user selected a different role than registered, we can update it or just respect DB
-      // For this prototype, we ensure the role in DB is updated to match the login context
+      // If user selected a different role than registered, synchronize permissions
       if (userSnap.data().role !== selectedRole) {
         const roleCollection = selectedRole === 'doctor' ? 'doctors' : `roles_${selectedRole.replace('-', '_')}`;
         const roleRef = doc(firestore, roleCollection, user.uid);
         
-        setDocumentNonBlocking(userRef, { role: selectedRole, updatedAt: serverTimestamp() }, { merge: true });
-        setDocumentNonBlocking(roleRef, { id: user.uid, role: selectedRole, updatedAt: serverTimestamp() }, { merge: true });
-      }
+        // Wait for role update to ensure security rules are ready before redirect
+        const profileUpdate = setDoc(userRef, { role: selectedRole, updatedAt: serverTimestamp() }, { merge: true });
+        const roleUpdate = setDoc(roleRef, { 
+          id: user.uid, 
+          userId: user.uid,
+          fullName: userSnap.data().fullName || email.split('@')[0],
+          role: selectedRole, 
+          updatedAt: serverTimestamp() 
+        }, { merge: true });
 
-      // Successful login and profile verified
-      router.push('/dashboard');
+        Promise.all([profileUpdate, roleUpdate])
+          .then(() => {
+            router.push('/dashboard');
+          })
+          .catch(err => {
+            errorEmitter.emit('permission-error', new FirestorePermissionError({
+              path: userRef.path,
+              operation: 'update',
+              requestResourceData: { role: selectedRole }
+            }));
+            setLoading(false);
+          });
+      } else {
+        router.push('/dashboard');
+      }
     } catch (err: any) {
       let message = t.invalidCredentials || "Authentication failed.";
       if (err.code === 'auth/user-not-found' || err.code === 'auth/invalid-credential') {
@@ -164,15 +181,26 @@ export default function AuthPage() {
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       } : {
-        ...userData // Satisfy User entity requirements for role lookup collections
+        ...userData
       };
 
-      // 3. Save to Firestore (Non-blocking write pattern)
-      setDocumentNonBlocking(userRef, userData, { merge: true });
-      setDocumentNonBlocking(roleRef, roleData, { merge: true });
+      // 3. Save to Firestore and wait for acknowledgement to avoid rule race conditions
+      const writeUser = setDoc(userRef, userData, { merge: true });
+      const writeRole = setDoc(roleRef, roleData, { merge: true });
 
-      setLoading(false);
-      router.push('/dashboard');
+      Promise.all([writeUser, writeRole])
+        .then(() => {
+          setLoading(false);
+          router.push('/dashboard');
+        })
+        .catch(err => {
+          setLoading(false);
+          errorEmitter.emit('permission-error', new FirestorePermissionError({
+            path: userRef.path,
+            operation: 'create',
+            requestResourceData: userData
+          }));
+        });
     } catch (err: any) {
       let message = err.message;
       if (err.code === 'auth/email-already-in-use') {

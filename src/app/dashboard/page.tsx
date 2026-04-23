@@ -79,7 +79,7 @@ export default function Dashboard() {
   const [activitySearch, setActivitySearch] = useState('');
   const isRTL = language === 'fa';
 
-  // Fetch user profile first
+  // Fetch user profile first to confirm professional identity
   const userProfileRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return doc(firestore, 'users', user.uid);
@@ -88,7 +88,8 @@ export default function Dashboard() {
 
   const role = (userProfile?.role as UserRole) || 'nurse';
 
-  // Firestore References
+  // Gated Firestore References - prevent fetching until profile is fully confirmed on client
+  // to avoid race conditions with security rules server-side
   const patientsRef = useMemoFirebase(() => {
     if (!firestore || !user || !userProfile) return null;
     return collection(firestore, 'patients');

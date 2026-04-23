@@ -57,6 +57,7 @@ export default function AuthPage() {
             router.push('/dashboard');
           }
         } catch (e) {
+          // Profile check failed, likely permissions or doesn't exist
           console.error("Profile check failed", e);
         }
       };
@@ -83,7 +84,8 @@ export default function AuthPage() {
       const userSnap = await getDoc(userRef);
 
       if (!userSnap.exists()) {
-        // If user exists in Auth but not in Firestore, we block access and explain
+        // If user exists in Auth but not in Firestore, we block access
+        // This handles cases where a user might have deleted their profile but kept the auth account
         await signOut(auth);
         setError(language === 'fa' 
           ? "حساب کاربری یافت شد اما پروفایل بالینی ثبت نشده است. لطفاً ابتدا ثبت‌نام کنید." 
@@ -160,6 +162,8 @@ export default function AuthPage() {
       batch.set(roleRef, roleData, { merge: true });
       await batch.commit();
 
+      // Clear local state before redirect
+      setLoading(false);
       router.push('/dashboard');
     } catch (err: any) {
       let message = err.message;
@@ -197,7 +201,7 @@ export default function AuthPage() {
           <p className="text-muted-foreground">{language === 'fa' ? "پلتفرم مدیریت یکپارچه بیمارستانی" : "Integrated Hospital Management Platform"}</p>
         </div>
 
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+        <Tabs value={activeTab} onValueChange={(v) => { setActiveTab(v); setError(null); }} className="w-full">
           <TabsList className={cn("grid w-full grid-cols-2 h-12 mb-4", isRTL ? "flex-row-reverse" : "")}>
             <TabsTrigger value="login" className="text-sm font-semibold">
               <LogIn className={cn("h-4 w-4", isRTL ? "ml-2" : "mr-2")} />
@@ -231,7 +235,7 @@ export default function AuthPage() {
                       <Mail className={cn("absolute top-3 h-4 w-4 text-muted-foreground", isRTL ? "right-3" : "left-3")} />
                       <Input 
                         id="email" 
-                        placeholder="name@sahetmand.com" 
+                        placeholder="name@hospital.com" 
                         type="email" 
                         required 
                         className={isRTL ? "pr-10 text-right" : "pl-10"}
@@ -265,7 +269,7 @@ export default function AuthPage() {
               <CardFooter className="flex flex-col items-center gap-3 border-t bg-muted/30 p-4">
                 <div className="flex items-center gap-2 text-[10px] text-muted-foreground font-medium uppercase tracking-widest">
                   <ShieldCheck className="h-3 w-3 text-primary" />
-                  {language === 'fa' ? "کنترل دسترسی مبتنی بر نقش فعال است" : "Secure Role-Based Access Control"}
+                  {language === 'fa' ? "فقط برای کاربران ثبت‌نام شده" : "Authorized Personnel Only"}
                 </div>
               </CardFooter>
             </Card>

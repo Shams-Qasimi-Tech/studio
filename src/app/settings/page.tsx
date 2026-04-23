@@ -34,7 +34,8 @@ import {
   Clock,
   Moon,
   Sun,
-  ChevronLeft
+  ChevronLeft,
+  Lock
 } from 'lucide-react';
 import { useFirebase, useDoc, useMemoFirebase, setDocumentNonBlocking } from '@/firebase';
 import { doc, serverTimestamp } from 'firebase/firestore';
@@ -43,6 +44,7 @@ import { useTheme } from '@/components/theme-context';
 import { ROLE_LABELS, UserRole } from '@/lib/constants';
 import { useLanguage } from '@/components/language-context';
 import { cn } from '@/lib/utils';
+import { Badge } from '@/components/ui/badge';
 
 export default function SettingsPage() {
   const { firestore, user } = useFirebase();
@@ -136,6 +138,8 @@ export default function SettingsPage() {
     avatar: `https://picsum.photos/seed/${user?.uid}/100/100`
   };
 
+  const isAdmin = userProfile?.role === 'admin';
+
   return (
     <DashboardShell user={displayUser}>
       <div className="flex flex-col gap-6">
@@ -207,22 +211,33 @@ export default function SettingsPage() {
                       />
                     </div>
                     <div className={cn("space-y-2", isRTL ? "text-right" : "")}>
-                      <Label htmlFor="role">{t.clinicalRole}</Label>
-                      <Select 
-                        value={formData.role} 
-                        onValueChange={(value) => handleInputChange('role', value)}
-                      >
-                        <SelectTrigger className="w-full">
-                          <SelectValue placeholder={t.selectRole} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {Object.entries(ROLE_LABELS).map(([value, label]) => (
-                            <SelectItem key={value} value={value}>
-                              {t[value as keyof typeof t] || label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      <Label htmlFor="role" className="flex items-center gap-2">
+                        {t.clinicalRole}
+                        {!isAdmin && <Lock className="h-3 w-3 text-muted-foreground" />}
+                      </Label>
+                      {isAdmin ? (
+                        <Select 
+                          value={formData.role} 
+                          onValueChange={(value) => handleInputChange('role', value)}
+                        >
+                          <SelectTrigger className="w-full">
+                            <SelectValue placeholder={t.selectRole} />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {Object.entries(ROLE_LABELS).map(([value, label]) => (
+                              <SelectItem key={value} value={value}>
+                                {t[value as keyof typeof t] || label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      ) : (
+                        <div className={cn("flex h-10 w-full items-center rounded-md border border-input bg-muted px-3 py-2 text-sm", isRTL ? "justify-end" : "justify-start")}>
+                          <Badge variant="outline" className="bg-background">
+                            {t[formData.role as keyof typeof t] || (formData.role && ROLE_LABELS[formData.role as UserRole]) || 'N/A'}
+                          </Badge>
+                        </div>
+                      )}
                     </div>
                     <div className={cn("space-y-2", isRTL ? "text-right" : "")}>
                       <Label htmlFor="phone">{t.phoneNumber}</Label>

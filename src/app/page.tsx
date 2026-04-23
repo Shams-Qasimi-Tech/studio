@@ -67,7 +67,7 @@ export default function AuthPage() {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email || !password) {
+    if (!email || !password || !selectedRole) {
       setError(t.fillAllFields);
       return;
     }
@@ -92,6 +92,16 @@ export default function AuthPage() {
           : "Account found but no clinical profile registered. Please complete registration.");
         setLoading(false);
         return;
+      }
+
+      // If user selected a different role than registered, we can update it or just respect DB
+      // For this prototype, we ensure the role in DB is updated to match the login context
+      if (userSnap.data().role !== selectedRole) {
+        const roleCollection = selectedRole === 'doctor' ? 'doctors' : `roles_${selectedRole.replace('-', '_')}`;
+        const roleRef = doc(firestore, roleCollection, user.uid);
+        
+        setDocumentNonBlocking(userRef, { role: selectedRole, updatedAt: serverTimestamp() }, { merge: true });
+        setDocumentNonBlocking(roleRef, { id: user.uid, role: selectedRole, updatedAt: serverTimestamp() }, { merge: true });
       }
 
       // Successful login and profile verified
@@ -157,13 +167,11 @@ export default function AuthPage() {
         ...userData // Satisfy User entity requirements for role lookup collections
       };
 
-      // 3. Save to Firestore (Non-blocking write pattern as per guidelines)
+      // 3. Save to Firestore (Non-blocking write pattern)
       setDocumentNonBlocking(userRef, userData, { merge: true });
       setDocumentNonBlocking(roleRef, roleData, { merge: true });
 
-      // Clean up UI state
       setLoading(false);
-      // Pushing to dashboard - Firestore local cache will ensure data is available to hooks
       router.push('/dashboard');
     } catch (err: any) {
       let message = err.message;
@@ -258,6 +266,28 @@ export default function AuthPage() {
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                       />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="login-role" className={isRTL ? "w-full text-right block" : ""}>{t.clinicalRole}</Label>
+                    <div className="relative">
+                      <Shield className={cn("absolute top-3 h-4 w-4 text-muted-foreground z-10", isRTL ? "right-3" : "left-3")} />
+                      <Select 
+                        value={selectedRole} 
+                        onValueChange={(value) => setSelectedRole(value as UserRole)}
+                      >
+                        <SelectTrigger className={isRTL ? "pr-10 text-right" : "pl-10"}>
+                          <SelectValue placeholder={t.selectRole} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {Object.entries(ROLE_LABELS).map(([value, label]) => (
+                            <SelectItem key={value} value={value}>
+                              {t[value as keyof typeof t] || label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </div>
                   </div>
 

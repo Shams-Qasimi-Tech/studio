@@ -24,7 +24,7 @@ import {
 import { useRouter } from 'next/navigation';
 import { useAuth, useFirestore } from '@/firebase';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
-import { doc, serverTimestamp, writeBatch } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { UserRole, ROLE_LABELS } from '@/lib/constants';
 import { useLanguage } from '@/components/language-context';
 import { cn } from '@/lib/utils';
@@ -55,17 +55,45 @@ export default function AuthPage() {
     setError(null);
 
     try {
-      await signInWithEmailAndPassword(auth, email, password);
+      const userCredential = await signInWithEmailAndPassword(auth, email, password);
+      const user = userCredential.user;
+
+      // Safety check: verify if profile exists in Firestore
+      const userRef = doc(firestore, 'users', user.uid);
+      const userSnap = await getDoc(userRef);
+
+      if (!userSnap.exists()) {
+        // Auto-repair missing profile if auth exists but firestore record is missing
+        const userData = {
+          id: user.uid,
+          email: user.email,
+          fullName: user.displayName || email.split('@')[0],
+          role: 'nurse', // Default to nurse if unknown
+          isActive: true,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        };
+        const batch = writeBatch(firestore);
+        batch.set(userRef, userData, { merge: true });
+        
+        // Also add to a role collection
+        const roleRef = doc(firestore, 'roles_nurse', user.uid);
+        batch.set(roleRef, { id: user.uid, role: 'nurse', fullName: userData.fullName, createdAt: serverTimestamp() }, { merge: true });
+        
+        await batch.commit();
+      }
+
       router.push('/dashboard');
     } catch (err: any) {
-      // Do not use console.error to avoid triggering dev error overlays
-      let message = t.invalidCredentials;
+      let message = t.invalidCredentials || "Authentication failed.";
       if (err.code === 'auth/user-not-found' || err.code === 'auth/invalid-credential') {
         message = t.invalidCredentials;
       } else if (err.code === 'auth/wrong-password') {
         message = t.wrongPassword;
       } else if (err.code === 'auth/invalid-email') {
-        message = t.invalidCredential;
+        message = t.invalidCredentials;
+      } else {
+        message = err.message || message;
       }
       setError(message);
       setLoading(false);
@@ -132,7 +160,7 @@ export default function AuthPage() {
       if (err.code === 'auth/email-already-in-use') {
         message = t.emailAlreadyInUse;
       } else if (err.code === 'auth/invalid-email') {
-        message = t.invalidCredential;
+        message = t.invalidCredentials;
       } else if (err.code === 'auth/weak-password') {
         message = t.weakPassword;
       }

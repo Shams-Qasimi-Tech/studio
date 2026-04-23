@@ -24,10 +24,11 @@ import {
 import { useRouter } from 'next/navigation';
 import { useAuth, useFirestore, useUser } from '@/firebase';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
-import { doc, getDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { UserRole, ROLE_LABELS } from '@/lib/constants';
 import { useLanguage } from '@/components/language-context';
 import { cn } from '@/lib/utils';
+import { setDocumentNonBlocking } from '@/firebase';
 
 export default function AuthPage() {
   const { t, language } = useLanguage();
@@ -46,10 +47,10 @@ export default function AuthPage() {
 
   const isRTL = language === 'fa';
 
-  // Redirect if already logged in and has a profile
+  // Redirect logic: only if logged in and profile exists
   useEffect(() => {
     if (authUser && !loading && !error) {
-      const checkProfile = async () => {
+      const checkProfileAndRedirect = async () => {
         try {
           const userRef = doc(firestore, 'users', authUser.uid);
           const userSnap = await getDoc(userRef);
@@ -57,11 +58,10 @@ export default function AuthPage() {
             router.push('/dashboard');
           }
         } catch (e) {
-          // Profile check failed, likely permissions or doesn't exist
-          console.error("Profile check failed", e);
+          // Silent failure for profile check in background
         }
       };
-      checkProfile();
+      checkProfileAndRedirect();
     }
   }, [authUser, firestore, router, loading, error]);
 
@@ -84,22 +84,25 @@ export default function AuthPage() {
       const userSnap = await getDoc(userRef);
 
       if (!userSnap.exists()) {
-        // If user exists in Auth but not in Firestore, we block access
-        // This handles cases where a user might have deleted their profile but kept the auth account
+        // Recovery logic: if user exists in Auth but not in Firestore, 
+        // we might be in a state where registration failed halfway.
+        // We prompt them to register to create the clinical profile.
         await signOut(auth);
         setError(language === 'fa' 
-          ? "حساب کاربری یافت شد اما پروفایل بالینی ثبت نشده است. لطفاً ابتدا ثبت‌نام کنید." 
-          : "Account found but no clinical profile registered. Please register first.");
+          ? "حساب کاربری یافت شد اما پروفایل بالینی ثبت نشده است. لطفاً ثبت‌نام کنید." 
+          : "Account found but no clinical profile registered. Please complete registration.");
         setLoading(false);
         return;
       }
 
-      // Successful login and profile found
+      // Successful login and profile verified
       router.push('/dashboard');
     } catch (err: any) {
       let message = t.invalidCredentials || "Authentication failed.";
-      if (err.code === 'auth/user-not-found' || err.code === 'auth/invalid-credential' || err.code === 'auth/invalid-email' || err.code === 'auth/wrong-password') {
+      if (err.code === 'auth/user-not-found' || err.code === 'auth/invalid-credential') {
         message = t.invalidCredentials;
+      } else if (err.code === 'auth/wrong-password') {
+        message = t.wrongPassword;
       } else {
         message = err.message || message;
       }
@@ -124,9 +127,11 @@ export default function AuthPage() {
     setError(null);
 
     try {
+      // 1. Create Auth User
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       const user = userCredential.user;
       
+      // 2. Prepare Profile Data
       const roleCollection = selectedRole === 'doctor' ? 'doctors' : `roles_${selectedRole.replace('-', '_')}`;
       const roleRef = doc(firestore, roleCollection, user.uid);
       const userRef = doc(firestore, 'users', user.uid);
@@ -157,12 +162,10 @@ export default function AuthPage() {
         updatedAt: serverTimestamp(),
       };
 
-      const batch = writeBatch(firestore);
-      batch.set(userRef, userData, { merge: true });
-      batch.set(roleRef, roleData, { merge: true });
-      await batch.commit();
+      // 3. Save to Firestore (Synchronous set to ensure completion before redirect)
+      await setDoc(userRef, userData, { merge: true });
+      await setDoc(roleRef, roleData, { merge: true });
 
-      // Clear local state before redirect
       setLoading(false);
       router.push('/dashboard');
     } catch (err: any) {

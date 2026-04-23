@@ -40,6 +40,12 @@ export default function LoginPage() {
       return;
     }
 
+    // Firebase requires passwords to be at least 6 characters
+    if (password.length < 6) {
+      setError("Password must be at least 6 characters long.");
+      return;
+    }
+
     setLoading(true);
     setError(null);
 
@@ -199,6 +205,7 @@ export default function LoginPage() {
                     id="password" 
                     type="password" 
                     required 
+                    placeholder="Minimum 6 characters"
                     className="pl-10"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}

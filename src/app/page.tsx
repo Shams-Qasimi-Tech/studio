@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/tabs";
 import { useRouter } from 'next/navigation';
 import { useAuth, useFirestore, useUser } from '@/firebase';
-import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
 import { doc, getDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { UserRole, ROLE_LABELS } from '@/lib/constants';
 import { useLanguage } from '@/components/language-context';
@@ -48,17 +48,21 @@ export default function AuthPage() {
 
   // Redirect if already logged in and has a profile
   useEffect(() => {
-    if (authUser && !loading) {
+    if (authUser && !loading && !error) {
       const checkProfile = async () => {
-        const userRef = doc(firestore, 'users', authUser.uid);
-        const userSnap = await getDoc(userRef);
-        if (userSnap.exists()) {
-          router.push('/dashboard');
+        try {
+          const userRef = doc(firestore, 'users', authUser.uid);
+          const userSnap = await getDoc(userRef);
+          if (userSnap.exists()) {
+            router.push('/dashboard');
+          }
+        } catch (e) {
+          console.error("Profile check failed", e);
         }
       };
       checkProfile();
     }
-  }, [authUser, firestore, router, loading]);
+  }, [authUser, firestore, router, loading, error]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,51 +83,21 @@ export default function AuthPage() {
       const userSnap = await getDoc(userRef);
 
       if (!userSnap.exists()) {
-        // If user exists in Auth but not in Firestore, we offer a "Repair" or "Register" path
-        // In a strict EHR, we block this and tell them to register
-        await auth.signOut();
-        setError(t.userNotFound || (language === 'fa' ? "پرونده‌ای برای این حساب یافت نشد. لطفاً مجدداً ثبت‌نام کنید." : "No registered profile found. Please register your clinical role."));
+        // If user exists in Auth but not in Firestore, we block access and explain
+        await signOut(auth);
+        setError(language === 'fa' 
+          ? "حساب کاربری یافت شد اما پروفایل بالینی ثبت نشده است. لطفاً ابتدا ثبت‌نام کنید." 
+          : "Account found but no clinical profile registered. Please register first.");
         setLoading(false);
         return;
       }
 
-      const currentProfile = userSnap.data();
-      const userRole = currentProfile.role as UserRole;
-
-      // If user selected a different role than registered, we update it to match the dashboard they want to access
-      // This allows medical staff to switch contexts if they have permissions, but primarily ensures role sync
-      if (userRole !== selectedRole) {
-        const batch = writeBatch(firestore);
-        batch.update(userRef, { role: selectedRole, updatedAt: serverTimestamp() });
-        
-        const roleCollection = selectedRole === 'doctor' ? 'doctors' : `roles_${selectedRole.replace('-', '_')}`;
-        const roleRef = doc(firestore, roleCollection, user.uid);
-        
-        const roleData = selectedRole === 'doctor' ? {
-          id: user.uid,
-          userId: user.uid,
-          fullName: currentProfile.fullName,
-          specialization: "General Practice",
-          contactNumber: currentProfile.phoneNumber || "Not Provided",
-          updatedAt: serverTimestamp(),
-        } : {
-          id: user.uid,
-          role: selectedRole,
-          fullName: currentProfile.fullName,
-          updatedAt: serverTimestamp(),
-        };
-
-        batch.set(roleRef, roleData, { merge: true });
-        await batch.commit();
-      }
-
+      // Successful login and profile found
       router.push('/dashboard');
     } catch (err: any) {
       let message = t.invalidCredentials || "Authentication failed.";
-      if (err.code === 'auth/user-not-found' || err.code === 'auth/invalid-credential' || err.code === 'auth/invalid-email') {
+      if (err.code === 'auth/user-not-found' || err.code === 'auth/invalid-credential' || err.code === 'auth/invalid-email' || err.code === 'auth/wrong-password') {
         message = t.invalidCredentials;
-      } else if (err.code === 'auth/wrong-password') {
-        message = t.wrongPassword;
       } else {
         message = err.message || message;
       }
@@ -264,28 +238,6 @@ export default function AuthPage() {
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                       />
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="login-role" className={isRTL ? "w-full text-right block" : ""}>{t.clinicalRole}</Label>
-                    <div className="relative">
-                      <Shield className={cn("absolute top-3 h-4 w-4 text-muted-foreground z-10", isRTL ? "right-3" : "left-3")} />
-                      <Select 
-                        value={selectedRole} 
-                        onValueChange={(value) => setSelectedRole(value as UserRole)}
-                      >
-                        <SelectTrigger className={isRTL ? "pr-10 text-right" : "pl-10"}>
-                          <SelectValue placeholder={t.selectRole} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {Object.entries(ROLE_LABELS).map(([value, label]) => (
-                            <SelectItem key={value} value={value}>
-                              {t[value as keyof typeof t] || label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
                     </div>
                   </div>
 

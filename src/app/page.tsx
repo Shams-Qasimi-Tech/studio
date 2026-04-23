@@ -70,7 +70,7 @@ export default function AuthPage() {
         return;
       }
 
-      // Update role to match selection at login for demo context/consistency
+      // Update role to match selection at login for demo context/consistency if needed
       const currentProfile = userSnap.data();
       if (currentProfile.role !== selectedRole) {
         const batch = writeBatch(firestore);
@@ -84,7 +84,7 @@ export default function AuthPage() {
           userId: user.uid,
           fullName: currentProfile.fullName,
           specialization: "General Practice",
-          contactNumber: "Not Provided",
+          contactNumber: currentProfile.phoneNumber || "Not Provided",
           updatedAt: serverTimestamp(),
         } : {
           id: user.uid,
@@ -100,12 +100,10 @@ export default function AuthPage() {
       router.push('/dashboard');
     } catch (err: any) {
       let message = t.invalidCredentials || "Authentication failed.";
-      if (err.code === 'auth/user-not-found' || err.code === 'auth/invalid-credential') {
+      if (err.code === 'auth/user-not-found' || err.code === 'auth/invalid-credential' || err.code === 'auth/invalid-email') {
         message = t.invalidCredentials;
       } else if (err.code === 'auth/wrong-password') {
         message = t.wrongPassword;
-      } else if (err.code === 'auth/invalid-email') {
-        message = t.invalidCredentials;
       } else {
         message = err.message || message;
       }

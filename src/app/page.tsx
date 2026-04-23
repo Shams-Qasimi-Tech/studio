@@ -24,7 +24,7 @@ import {
 import { useRouter } from 'next/navigation';
 import { useAuth, useFirestore, useUser } from '@/firebase';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
-import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp } from 'firebase/firestore';
 import { UserRole, ROLE_LABELS } from '@/lib/constants';
 import { useLanguage } from '@/components/language-context';
 import { cn } from '@/lib/utils';
@@ -86,7 +86,6 @@ export default function AuthPage() {
       if (!userSnap.exists()) {
         // Recovery logic: if user exists in Auth but not in Firestore, 
         // we might be in a state where registration failed halfway.
-        // We prompt them to register to create the clinical profile.
         await signOut(auth);
         setError(language === 'fa' 
           ? "حساب کاربری یافت شد اما پروفایل بالینی ثبت نشده است. لطفاً ثبت‌نام کنید." 
@@ -136,22 +135,6 @@ export default function AuthPage() {
       const roleRef = doc(firestore, roleCollection, user.uid);
       const userRef = doc(firestore, 'users', user.uid);
       
-      const roleData = selectedRole === 'doctor' ? {
-        id: user.uid,
-        userId: user.uid,
-        fullName: fullName,
-        specialization: "General Practice",
-        contactNumber: "Not Provided",
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      } : {
-        id: user.uid,
-        role: selectedRole,
-        fullName: fullName,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      };
-
       const userData = {
         id: user.uid,
         email: user.email,
@@ -162,11 +145,25 @@ export default function AuthPage() {
         updatedAt: serverTimestamp(),
       };
 
-      // 3. Save to Firestore (Synchronous set to ensure completion before redirect)
-      await setDoc(userRef, userData, { merge: true });
-      await setDoc(roleRef, roleData, { merge: true });
+      const roleData = selectedRole === 'doctor' ? {
+        id: user.uid,
+        userId: user.uid,
+        fullName: fullName,
+        specialization: "General Practice",
+        contactNumber: "Not Provided",
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      } : {
+        ...userData // Satisfy User entity requirements for role lookup collections
+      };
 
+      // 3. Save to Firestore (Non-blocking write pattern as per guidelines)
+      setDocumentNonBlocking(userRef, userData, { merge: true });
+      setDocumentNonBlocking(roleRef, roleData, { merge: true });
+
+      // Clean up UI state
       setLoading(false);
+      // Pushing to dashboard - Firestore local cache will ensure data is available to hooks
       router.push('/dashboard');
     } catch (err: any) {
       let message = err.message;

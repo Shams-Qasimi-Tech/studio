@@ -46,7 +46,7 @@ export default function AuthPage() {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email || !password) {
+    if (!email || !password || !selectedRole) {
       setError(t.fillAllFields);
       return;
     }
@@ -63,23 +63,37 @@ export default function AuthPage() {
       const userSnap = await getDoc(userRef);
 
       if (!userSnap.exists()) {
-        // Auto-repair missing profile if auth exists but firestore record is missing
-        const userData = {
+        // STRICT: If no profile exists, they are not allowed to enter
+        await auth.signOut();
+        setError(t.userNotFound || (language === 'fa' ? "کاربری با این مشخصات یافت نشد. لطفاً ابتدا ثبت‌نام کنید." : "No registered profile found. Please register first."));
+        setLoading(false);
+        return;
+      }
+
+      // Update role to match selection at login for demo context/consistency
+      const currentProfile = userSnap.data();
+      if (currentProfile.role !== selectedRole) {
+        const batch = writeBatch(firestore);
+        batch.update(userRef, { role: selectedRole, updatedAt: serverTimestamp() });
+        
+        const roleCollection = selectedRole === 'doctor' ? 'doctors' : `roles_${selectedRole.replace('-', '_')}`;
+        const roleRef = doc(firestore, roleCollection, user.uid);
+        
+        const roleData = selectedRole === 'doctor' ? {
           id: user.uid,
-          email: user.email,
-          fullName: user.displayName || email.split('@')[0],
-          role: 'nurse', // Default to nurse if unknown
-          isActive: true,
-          createdAt: serverTimestamp(),
+          userId: user.uid,
+          fullName: currentProfile.fullName,
+          specialization: "General Practice",
+          contactNumber: "Not Provided",
+          updatedAt: serverTimestamp(),
+        } : {
+          id: user.uid,
+          role: selectedRole,
+          fullName: currentProfile.fullName,
           updatedAt: serverTimestamp(),
         };
-        const batch = writeBatch(firestore);
-        batch.set(userRef, userData, { merge: true });
-        
-        // Also add to a role collection
-        const roleRef = doc(firestore, 'roles_nurse', user.uid);
-        batch.set(roleRef, { id: user.uid, role: 'nurse', fullName: userData.fullName, createdAt: serverTimestamp() }, { merge: true });
-        
+
+        batch.set(roleRef, roleData, { merge: true });
         await batch.commit();
       }
 
@@ -220,6 +234,28 @@ export default function AuthPage() {
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                       />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="login-role" className={isRTL ? "w-full text-right block" : ""}>{t.clinicalRole}</Label>
+                    <div className="relative">
+                      <Shield className={cn("absolute top-3 h-4 w-4 text-muted-foreground z-10", isRTL ? "right-3" : "left-3")} />
+                      <Select 
+                        value={selectedRole} 
+                        onValueChange={(value) => setSelectedRole(value as UserRole)}
+                      >
+                        <SelectTrigger className={isRTL ? "pr-10 text-right" : "pl-10"}>
+                          <SelectValue placeholder={t.selectRole} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {Object.entries(ROLE_LABELS).map(([value, label]) => (
+                            <SelectItem key={value} value={value}>
+                              {t[value as keyof typeof t] || label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </div>
                   </div>
 

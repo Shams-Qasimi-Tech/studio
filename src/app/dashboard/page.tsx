@@ -89,7 +89,7 @@ export default function Dashboard() {
   const role = (userProfile?.role as UserRole) || 'nurse';
 
   // Gated Firestore References - prevent fetching until profile is fully confirmed on client
-  // to avoid race conditions with security rules server-side
+  // and check for role-based permissions to avoid Security Rule violations
   const patientsRef = useMemoFirebase(() => {
     if (!firestore || !user || !userProfile) return null;
     return collection(firestore, 'patients');
@@ -102,6 +102,9 @@ export default function Dashboard() {
 
   const labRequestsRef = useMemoFirebase(() => {
     if (!firestore || !user || !userProfile) return null;
+    // Security Rules Check: only admin, doctor, nurse, lab-tech can list lab_test_requests
+    const permittedRoles = ['admin', 'doctor', 'nurse', 'lab-technician'];
+    if (!permittedRoles.includes(userProfile.role)) return null;
     return collection(firestore, 'lab_test_requests');
   }, [firestore, user, userProfile]);
 
@@ -354,7 +357,11 @@ export default function Dashboard() {
       case 'doctor': return renderDoctorDashboard();
       case 'nurse': return renderNurseDashboard();
       case 'lab-technician': return renderLabTechDashboard();
-      default: return renderAdminDashboard(); // Fallback for demo
+      case 'receptionist':
+        // Receptionists primarily use the admin-style view focused on patients and appointments
+        return renderAdminDashboard();
+      default: 
+        return renderAdminDashboard(); // Fallback for generic staff
     }
   };
 

@@ -48,7 +48,7 @@ export default function AuthPage() {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !password) {
-      setError(language === 'fa' ? "لطفاً ایمیل و رمز عبور را وارد کنید." : "Please enter both email and password.");
+      setError(t.fillAllFields);
       return;
     }
 
@@ -56,16 +56,17 @@ export default function AuthPage() {
     setError(null);
 
     try {
-      // Standard sign-in. If the user doesn't exist, Firebase will throw an error.
       await signInWithEmailAndPassword(auth, email, password);
       router.push('/dashboard');
     } catch (err: any) {
       console.error("Login Error:", err);
       let message = err.message;
       if (err.code === 'auth/user-not-found' || err.code === 'auth/invalid-credential') {
-        message = language === 'fa' ? "کاربری با این مشخصات یافت نشد. لطفاً ابتدا ثبت‌نام کنید." : "No user found with these credentials. Please register first.";
+        message = t.userNotFound;
       } else if (err.code === 'auth/wrong-password') {
-        message = language === 'fa' ? "رمز عبور اشتباه است." : "Incorrect password.";
+        message = t.wrongPassword;
+      } else if (err.code === 'auth/invalid-email') {
+        message = t.invalidCredential;
       }
       setError(message);
       setLoading(false);
@@ -75,12 +76,12 @@ export default function AuthPage() {
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !password || !fullName || !selectedRole) {
-      setError(language === 'fa' ? "لطفاً تمامی فیلدها را پر کنید." : "Please fill in all fields.");
+      setError(t.fillAllFields);
       return;
     }
 
     if (password.length < 6) {
-      setError(language === 'fa' ? "رمز عبور باید حداقل ۶ کاراکتر باشد." : "Password must be at least 6 characters long.");
+      setError(t.weakPassword);
       return;
     }
 
@@ -131,7 +132,11 @@ export default function AuthPage() {
       console.error("Registration Error:", err);
       let message = err.message;
       if (err.code === 'auth/email-already-in-use') {
-        message = language === 'fa' ? "این ایمیل قبلاً ثبت شده است." : "This email is already in use.";
+        message = t.emailAlreadyInUse;
+      } else if (err.code === 'auth/invalid-email') {
+        message = t.invalidCredential;
+      } else if (err.code === 'auth/weak-password') {
+        message = t.weakPassword;
       }
       setError(message);
       setLoading(false);

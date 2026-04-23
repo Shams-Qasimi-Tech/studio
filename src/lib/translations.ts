@@ -260,6 +260,13 @@ export const translations = {
     stock_alert_desc: 'Alerts when pharmacy items fall below threshold.',
     admission_update_title: 'Admission Updates',
     admission_update_desc: 'Receive notifications about patient transfers or discharges.',
+    // Auth Errors
+    emailAlreadyInUse: 'This email is already registered. Please login instead.',
+    userNotFound: 'No user found with these credentials. Please register first.',
+    wrongPassword: 'The password you entered is incorrect.',
+    invalidCredential: 'The credentials provided are invalid.',
+    weakPassword: 'The password must be at least 6 characters long.',
+    fillAllFields: 'Please fill in all required fields.',
     dir: 'ltr' as const
   },
   fa: {
@@ -498,7 +505,7 @@ export const translations = {
     lightMode: 'حالت روشن',
     darkMode: 'حالت تاریک',
     hospitalName: 'نام بیمارستان',
-    systemTimezone: 'منطقه زمانی سیستم',
+    systemTimezone: 'منظقه زمانی سیستم',
     notificationPrefs: 'ترجیحات اعلان',
     chooseNotifications: 'نحوه اطلاع‌رسانی درباره فعالیت‌های بیمارستان را انتخاب کنید.',
     securityAndAccess: 'امنیت و دسترسی',
@@ -520,6 +527,13 @@ export const translations = {
     stock_alert_desc: 'هشدارهایی زمانی که موجودی داروخانه به زیر حد آستانه می‌رسد.',
     admission_update_title: 'بروزرسانی‌های پذیرش',
     admission_update_desc: 'اعلان‌هایی درباره انتقال یا ترخیص بیماران دریافت کنید.',
+    // Auth Errors
+    emailAlreadyInUse: 'این ایمیل قبلاً ثبت شده است. لطفاً وارد شوید.',
+    userNotFound: 'کاربری با این مشخصات یافت نشد. لطفاً ابتدا ثبت‌نام کنید.',
+    wrongPassword: 'رمز عبور وارد شده اشتباه است.',
+    invalidCredential: 'اطلاعات وارد شده نامعتبر است.',
+    weakPassword: 'رمز عبور باید حداقل ۶ کاراکتر باشد.',
+    fillAllFields: 'لطفاً تمامی فیلدهای مورد نیاز را پر کنید.',
     dir: 'rtl' as const
   }
 };

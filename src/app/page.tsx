@@ -59,7 +59,7 @@ export default function AuthPage() {
             router.push('/dashboard');
           }
         } catch (e) {
-          // Silent failure for profile check in background
+          // Silently wait for handleLogin or handleRegister to complete
         }
       };
       checkProfileAndRedirect();
@@ -93,36 +93,24 @@ export default function AuthPage() {
         return;
       }
 
-      // If user selected a different role than registered, synchronize permissions
-      if (userSnap.data().role !== selectedRole) {
+      const userData = userSnap.data();
+      
+      // If user selected a different role than registered at login, sync it
+      if (userData.role !== selectedRole) {
         const roleCollection = selectedRole === 'doctor' ? 'doctors' : `roles_${selectedRole.replace('-', '_')}`;
         const roleRef = doc(firestore, roleCollection, user.uid);
         
-        // Wait for role update to ensure security rules are ready before redirect
-        const profileUpdate = setDoc(userRef, { role: selectedRole, updatedAt: serverTimestamp() }, { merge: true });
-        const roleUpdate = setDoc(roleRef, { 
+        await setDoc(userRef, { role: selectedRole, updatedAt: serverTimestamp() }, { merge: true });
+        await setDoc(roleRef, { 
           id: user.uid, 
           userId: user.uid,
-          fullName: userSnap.data().fullName || email.split('@')[0],
+          fullName: userData.fullName || email.split('@')[0],
           role: selectedRole, 
           updatedAt: serverTimestamp() 
         }, { merge: true });
-
-        Promise.all([profileUpdate, roleUpdate])
-          .then(() => {
-            router.push('/dashboard');
-          })
-          .catch(err => {
-            errorEmitter.emit('permission-error', new FirestorePermissionError({
-              path: userRef.path,
-              operation: 'update',
-              requestResourceData: { role: selectedRole }
-            }));
-            setLoading(false);
-          });
-      } else {
-        router.push('/dashboard');
       }
+
+      router.push('/dashboard');
     } catch (err: any) {
       let message = t.invalidCredentials || "Authentication failed.";
       if (err.code === 'auth/user-not-found' || err.code === 'auth/invalid-credential') {
@@ -153,11 +141,9 @@ export default function AuthPage() {
     setError(null);
 
     try {
-      // 1. Create Auth User
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       const user = userCredential.user;
       
-      // 2. Prepare Profile Data
       const roleCollection = selectedRole === 'doctor' ? 'doctors' : `roles_${selectedRole.replace('-', '_')}`;
       const roleRef = doc(firestore, roleCollection, user.uid);
       const userRef = doc(firestore, 'users', user.uid);
@@ -184,23 +170,11 @@ export default function AuthPage() {
         ...userData
       };
 
-      // 3. Save to Firestore and wait for acknowledgement to avoid rule race conditions
-      const writeUser = setDoc(userRef, userData, { merge: true });
-      const writeRole = setDoc(roleRef, roleData, { merge: true });
+      // Ensure writes are complete before navigating to avoid Security Rule races
+      await setDoc(userRef, userData, { merge: true });
+      await setDoc(roleRef, roleData, { merge: true });
 
-      Promise.all([writeUser, writeRole])
-        .then(() => {
-          setLoading(false);
-          router.push('/dashboard');
-        })
-        .catch(err => {
-          setLoading(false);
-          errorEmitter.emit('permission-error', new FirestorePermissionError({
-            path: userRef.path,
-            operation: 'create',
-            requestResourceData: userData
-          }));
-        });
+      router.push('/dashboard');
     } catch (err: any) {
       let message = err.message;
       if (err.code === 'auth/email-already-in-use') {

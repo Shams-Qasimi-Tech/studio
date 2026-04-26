@@ -6,7 +6,8 @@ export type UserRole =
   | 'nurse' 
   | 'pharmacist' 
   | 'lab-technician' 
-  | 'accountant';
+  | 'accountant'
+  | 'patient';
 
 export interface UserProfile {
   id: string;
@@ -24,6 +25,7 @@ export const ROLES: Record<string, UserRole> = {
   PHARMACIST: 'pharmacist',
   LAB_TECH: 'lab-technician',
   ACCOUNTANT: 'accountant',
+  PATIENT: 'patient',
 };
 
 export const ROLE_LABELS: Record<UserRole, string> = {
@@ -34,6 +36,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   'pharmacist': 'Pharmacist',
   'lab-technician': 'Lab Technician',
   'accountant': 'Accountant',
+  'patient': 'Patient',
 };
 
 export const DOCTOR_SPECIALIZATIONS = [

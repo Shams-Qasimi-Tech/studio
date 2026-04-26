@@ -16,14 +16,10 @@ import {
   UserPlus, 
   Flame, 
   Stethoscope, 
-  Search,
   FlaskConical,
-  Pill,
-  ClipboardList,
   Clock,
-  ChevronRight,
-  TrendingUp,
-  AlertCircle
+  ClipboardList,
+  HeartPulse
 } from 'lucide-react';
 import { 
   Card, 
@@ -37,16 +33,15 @@ import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
-  LineChart, Line, AreaChart, Area
+  AreaChart, Area
 } from 'recharts';
 import { useFirebase, useCollection, useDoc, useMemoFirebase } from '@/firebase';
 import { collection, query, orderBy, limit, doc, where } from 'firebase/firestore';
 import { useLanguage } from '@/components/language-context';
 import { cn } from '@/lib/utils';
-import { Input } from '@/components/ui/input';
 import { UserRole } from '@/lib/constants';
 
-// Sample Data for Charts
+// Sample Data
 const revenueData = [
   { name: 'Sat', value: 4000 },
   { name: 'Sun', value: 3000 },
@@ -76,10 +71,8 @@ const roomAvailability = [
 export default function Dashboard() {
   const { firestore, user, isUserLoading } = useFirebase();
   const { t, language } = useLanguage();
-  const [activitySearch, setActivitySearch] = useState('');
   const isRTL = language === 'fa';
 
-  // Fetch user profile first to confirm professional identity
   const userProfileRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return doc(firestore, 'users', user.uid);
@@ -88,8 +81,6 @@ export default function Dashboard() {
 
   const role = (userProfile?.role as UserRole) || 'nurse';
 
-  // Gated Firestore References - prevent fetching until profile is fully confirmed on client
-  // and check for role-based permissions to avoid Security Rule violations
   const patientsRef = useMemoFirebase(() => {
     if (!firestore || !user || !userProfile) return null;
     return collection(firestore, 'patients');
@@ -102,7 +93,6 @@ export default function Dashboard() {
 
   const labRequestsRef = useMemoFirebase(() => {
     if (!firestore || !user || !userProfile) return null;
-    // Security Rules Check: only admin, doctor, nurse, lab-tech can list lab_test_requests
     const permittedRoles = ['admin', 'doctor', 'nurse', 'lab-technician'];
     if (!permittedRoles.includes(userProfile.role)) return null;
     return collection(firestore, 'lab_test_requests');
@@ -113,26 +103,15 @@ export default function Dashboard() {
     return collection(firestore, 'admissions');
   }, [firestore, user, userProfile]);
 
-  // Queries
   const recentAppointmentsQuery = useMemoFirebase(() => {
     if (!appointmentsRef) return null;
     return query(appointmentsRef, orderBy('appointmentDateTime', 'desc'), limit(5));
   }, [appointmentsRef]);
 
-  const pendingLabsQuery = useMemoFirebase(() => {
-    if (!labRequestsRef) return null;
-    return query(labRequestsRef, where('status', '==', 'Pending'), limit(5));
-  }, [labRequestsRef]);
-
-  const activeAdmissionsQuery = useMemoFirebase(() => {
-    if (!admissionsRef) return null;
-    return query(admissionsRef, where('currentStatus', '==', 'Admitted'), limit(5));
-  }, [admissionsRef]);
-
   const { data: patients } = useCollection(patientsRef);
   const { data: appointments } = useCollection(recentAppointmentsQuery);
-  const { data: labRequests } = useCollection(pendingLabsQuery);
-  const { data: activeAdmissions } = useCollection(activeAdmissionsQuery);
+  const { data: labRequests } = useCollection(labRequestsRef ? query(labRequestsRef, where('status', '==', 'Pending'), limit(5)) : null);
+  const { data: activeAdmissions } = useCollection(admissionsRef ? query(admissionsRef, where('currentStatus', '==', 'Admitted'), limit(5)) : null);
 
   const displayUser = {
     name: userProfile?.fullName || user?.email?.split('@')[0] || "Staff",
@@ -143,15 +122,10 @@ export default function Dashboard() {
   if (isUserLoading || isLoadingProfile) {
     return (
       <div className="flex h-screen items-center justify-center">
-        <div className="flex flex-col items-center gap-4">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          <p className="text-sm text-muted-foreground">{isRTL ? "در حال همگام‌سازی داشبورد..." : "Synchronizing your dashboard..."}</p>
-        </div>
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
     );
   }
-
-  // --- RENDER HELPERS BY ROLE ---
 
   const renderAdminDashboard = () => (
     <div className="grid gap-6">
@@ -165,22 +139,15 @@ export default function Dashboard() {
         <Card className="lg:col-span-4 border-none shadow-sm">
           <CardHeader>
             <CardTitle>{t.revenue}</CardTitle>
-            <CardDescription>{isRTL ? "روند درآمد هفتگی" : "Weekly revenue trends"}</CardDescription>
           </CardHeader>
           <CardContent className="h-[300px]">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={revenueData}>
-                <defs>
-                  <linearGradient id="colorValue" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.1}/>
-                    <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0}/>
-                  </linearGradient>
-                </defs>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                 <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10 }} />
                 <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10 }} orientation={isRTL ? 'right' : 'left'} />
                 <Tooltip />
-                <Area type="monotone" dataKey="value" stroke="hsl(var(--primary))" fillOpacity={1} fill="url(#colorValue)" strokeWidth={2} />
+                <Area type="monotone" dataKey="value" stroke="hsl(var(--primary))" fillOpacity={0.1} fill="hsl(var(--primary))" strokeWidth={2} />
               </AreaChart>
             </ResponsiveContainer>
           </CardContent>
@@ -191,9 +158,9 @@ export default function Dashboard() {
           </CardHeader>
           <CardContent className="space-y-4">
             {appointments?.slice(0, 4).map((apt) => (
-              <div key={apt.id} className={cn("flex items-center gap-3 p-3 rounded-lg border bg-muted/20", isRTL ? "flex-row-reverse" : "")}>
+              <div key={apt.id} className={cn("flex items-center gap-3 p-3 rounded-lg border bg-muted/20", isRTL ? "flex-row-reverse text-right" : "")}>
                 <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-primary"><Clock className="h-4 w-4" /></div>
-                <div className={cn("flex-1", isRTL ? "text-right" : "")}>
+                <div className="flex-1">
                   <p className="text-xs font-bold">{apt.patientName}</p>
                   <p className="text-[10px] text-muted-foreground">{apt.type}</p>
                 </div>
@@ -211,139 +178,25 @@ export default function Dashboard() {
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <StatsCard title={isRTL ? "نوبت‌های امروز" : "Today's Visits"} value="14" icon={CalendarCheck} variant="primary" />
         <StatsCard title={isRTL ? "کل بیماران من" : "My Patients"} value="842" icon={Users} />
-        <StatsCard title={isRTL ? "گزارش‌های جدید" : "New Reports"} value="6" icon={ClipboardList} trend={{ value: 2, isUp: true }} />
+        <StatsCard title={isRTL ? "گزارش‌های جدید" : "New Reports"} value="6" icon={ClipboardList} />
         <StatsCard title={isRTL ? "ساعات بالینی" : "Clinical Hours"} value="120" icon={Clock} />
-      </div>
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card className="border-none shadow-sm">
-          <CardHeader className={cn("flex flex-row items-center justify-between", isRTL ? "flex-row-reverse" : "")}>
-            <CardTitle>{t.upcomingAppointments}</CardTitle>
-            <Link href="/appointments" className="text-xs text-primary hover:underline font-bold">{t.viewAll}</Link>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {appointments?.map((apt) => (
-              <div key={apt.id} className={cn("flex items-center justify-between p-4 rounded-xl border hover:bg-muted/30 transition-colors", isRTL ? "flex-row-reverse" : "")}>
-                <div className={cn("flex items-center gap-3", isRTL ? "flex-row-reverse" : "")}>
-                  <Avatar className="h-10 w-10">
-                    <AvatarImage src={`https://picsum.photos/seed/${apt.id}/100/100`} />
-                    <AvatarFallback>{apt.patientName?.[0]}</AvatarFallback>
-                  </Avatar>
-                  <div className={isRTL ? "text-right" : ""}>
-                    <p className="font-bold text-sm">{apt.patientName}</p>
-                    <p className="text-[10px] text-muted-foreground">{apt.appointmentDateTime ? new Date(apt.appointmentDateTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '09:00'}</p>
-                  </div>
-                </div>
-                <Button variant="ghost" size="sm" className="text-primary font-bold text-xs">{isRTL ? "مشاهده پرونده" : "Open File"}</Button>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-        <Card className="border-none shadow-sm">
-          <CardHeader>
-            <CardTitle>{isRTL ? "ترافیک بیماران" : "Patient Traffic"}</CardTitle>
-          </CardHeader>
-          <CardContent className="h-[250px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={patientTrafficData}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10 }} />
-                <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10 }} orientation={isRTL ? 'right' : 'left'} />
-                <Tooltip />
-                <Bar dataKey="value" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-      </div>
-    </div>
-  );
-
-  const renderNurseDashboard = () => (
-    <div className="grid gap-6">
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <StatsCard title={t.activeAdmissions} value={activeAdmissions?.length || '12'} icon={Bed} variant="primary" />
-        <StatsCard title={isRTL ? "تخت‌های موجود" : "Free Beds"} value="24" icon={Home} />
-        <StatsCard title={isRTL ? "پذیرش‌های جدید" : "Recent Admissions"} value="4" icon={UserPlus} />
-        <StatsCard title={isRTL ? "آماده ترخیص" : "Discharges Ready"} value="2" icon={Activity} />
-      </div>
-      <div className="grid gap-6 lg:grid-cols-12">
-        <Card className="lg:col-span-8 border-none shadow-sm">
-          <CardHeader>
-            <CardTitle>{t.activeAdmissions}</CardTitle>
-          </CardHeader>
-          <CardContent className="p-0">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-muted/50 border-b">
-                  <tr className={isRTL ? "text-right" : "text-left"}>
-                    <th className="p-4 font-medium">{t.patient}</th>
-                    <th className="p-4 font-medium">{t.location}</th>
-                    <th className="p-4 font-medium">{t.reason}</th>
-                    <th className="p-4 font-medium">{t.status}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {activeAdmissions?.map((adm) => (
-                    <tr key={adm.id} className="border-b hover:bg-muted/20 transition-colors">
-                      <td className="p-4 font-bold">{adm.patientName}</td>
-                      <td className="p-4">{adm.wardNumber} / {adm.roomNumber}</td>
-                      <td className="p-4 text-xs text-muted-foreground">{adm.reasonForAdmission}</td>
-                      <td className="p-4"><Badge className="bg-emerald-500">{t.admitted}</Badge></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </CardContent>
-        </Card>
-        <div className="lg:col-span-4 flex flex-col gap-6">
-          <Card className="border-none shadow-sm">
-            <CardHeader><CardTitle>{t.roomAvailability}</CardTitle></CardHeader>
-            <CardContent className="space-y-4">
-              {roomAvailability.map((room, i) => (
-                <div key={i} className={cn("flex items-center justify-between", isRTL ? "flex-row-reverse" : "")}>
-                  <div className={cn("flex items-center gap-2", isRTL ? "flex-row-reverse" : "")}>
-                    <div className={cn("p-2 rounded-lg bg-muted", room.color)}><room.icon className="h-4 w-4" /></div>
-                    <span className="text-xs font-medium">{room.name}</span>
-                  </div>
-                  <span className="text-sm font-bold">{room.count}</span>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-    </div>
-  );
-
-  const renderLabTechDashboard = () => (
-    <div className="grid gap-6">
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <StatsCard title={t.pending} value={labRequests?.length || '8'} icon={FlaskConical} variant="primary" />
-        <StatsCard title={isRTL ? "پردازش شده امروز" : "Processed Today"} value="24" icon={Activity} />
-        <StatsCard title={isRTL ? "گزارش‌های فوری" : "Urgent Tests"} value="2" icon={Flame} />
-        <StatsCard title={isRTL ? "زمان متوسط" : "Avg. TAT"} value="45m" icon={Clock} />
       </div>
       <Card className="border-none shadow-sm">
         <CardHeader className={cn("flex flex-row items-center justify-between", isRTL ? "flex-row-reverse" : "")}>
-          <CardTitle>{t.testRequestQueue}</CardTitle>
-          <Link href="/laboratory" className="text-xs text-primary font-bold hover:underline">{isRTL ? "مشاهده فید" : "Open Queue"}</Link>
+          <CardTitle>{t.upcomingAppointments}</CardTitle>
+          <Link href="/appointments" className="text-xs text-primary font-bold">{t.viewAll}</Link>
         </CardHeader>
         <CardContent className="space-y-4">
-          {labRequests?.map((req) => (
-            <div key={req.id} className={cn("flex items-center justify-between p-4 rounded-xl border bg-card", isRTL ? "flex-row-reverse" : "")}>
-              <div className={cn("flex items-center gap-4", isRTL ? "flex-row-reverse" : "")}>
-                <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center text-primary"><FlaskConical className="h-5 w-5" /></div>
+          {appointments?.map((apt) => (
+            <div key={apt.id} className={cn("flex items-center justify-between p-4 rounded-xl border", isRTL ? "flex-row-reverse" : "")}>
+              <div className={cn("flex items-center gap-3", isRTL ? "flex-row-reverse" : "")}>
+                <Avatar className="h-10 w-10"><AvatarFallback>{apt.patientName?.[0]}</AvatarFallback></Avatar>
                 <div className={isRTL ? "text-right" : ""}>
-                  <p className="font-bold text-sm">{req.patientName}</p>
-                  <div className={cn("flex gap-1 flex-wrap", isRTL ? "justify-end" : "")}>
-                    {req.testNames?.map((test: string, i: number) => (
-                      <Badge key={i} variant="secondary" className="text-[8px] h-4">{test}</Badge>
-                    ))}
-                  </div>
+                  <p className="font-bold text-sm">{apt.patientName}</p>
+                  <p className="text-[10px] text-muted-foreground">{apt.appointmentDateTime ? new Date(apt.appointmentDateTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '09:00'}</p>
                 </div>
               </div>
-              <Button size="sm" className="font-bold text-xs">{t.process}</Button>
+              <Button variant="ghost" size="sm" className="text-primary font-bold text-xs">{isRTL ? "مشاهده" : "View"}</Button>
             </div>
           ))}
         </CardContent>
@@ -351,32 +204,55 @@ export default function Dashboard() {
     </div>
   );
 
+  const renderPatientDashboard = () => (
+    <div className="flex flex-col gap-6">
+      <div className={cn("p-8 rounded-3xl bg-primary text-primary-foreground shadow-xl relative overflow-hidden", isRTL ? "text-right" : "")}>
+        <div className="relative z-10">
+          <h2 className="text-3xl font-bold font-headline mb-2">{t.welcome}, {displayUser.name}</h2>
+          <p className="opacity-90 max-w-md">{t.medicalRecordSummary}</p>
+        </div>
+        <HeartPulse className="absolute bottom-[-20px] right-[-20px] h-48 w-48 opacity-10" />
+      </div>
+      
+      <div className="grid gap-6 md:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>{t.upcomingAppointments}</CardTitle>
+          </CardHeader>
+          <CardContent className="h-40 flex flex-col items-center justify-center text-muted-foreground italic">
+            <CalendarCheck className="h-8 w-8 mb-2 opacity-20" />
+            <p className="text-sm">{t.noAppointmentsScheduled}</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>{language === 'fa' ? "آخرین سوابق" : "Recent Records"}</CardTitle>
+          </CardHeader>
+          <CardContent className="h-40 flex flex-col items-center justify-center text-muted-foreground italic">
+            <ClipboardList className="h-8 w-8 mb-2 opacity-20" />
+            <p className="text-sm">{language === 'fa' ? "هیچ سابقه پزشکی فعالی یافت نشد." : "No active medical history found."}</p>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+
   const renderDashboardByRole = () => {
     switch (role) {
       case 'admin': return renderAdminDashboard();
       case 'doctor': return renderDoctorDashboard();
-      case 'nurse': return renderNurseDashboard();
-      case 'lab-technician': return renderLabTechDashboard();
-      case 'receptionist':
-        // Receptionists primarily use the admin-style view focused on patients and appointments
-        return renderAdminDashboard();
-      default: 
-        return renderAdminDashboard(); // Fallback for generic staff
+      case 'patient': return renderPatientDashboard();
+      default: return renderAdminDashboard();
     }
   };
 
   return (
     <DashboardShell user={displayUser}>
-      <div className="flex flex-col gap-6 md:gap-8">
-        <div className={cn("flex flex-col gap-2", isRTL ? "text-right" : "")}>
-          <h1 className="text-2xl md:text-3xl font-bold tracking-tight font-headline text-primary">
-            {t.welcome}, {displayUser.name.split(' ')[0]}
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            {isRTL ? `داشبورد ${t[role as keyof typeof t] || role} صحت‌مند` : `${displayUser.role.charAt(0).toUpperCase() + displayUser.role.slice(1)} Dashboard Workspace`}
-          </p>
+      <div className="flex flex-col gap-6">
+        <div className={cn("flex flex-col gap-1", isRTL ? "text-right" : "")}>
+          <h1 className="text-3xl font-bold tracking-tight font-headline text-primary">{t.dashboard}</h1>
+          <p className="text-muted-foreground">{t.realTimeOverview}</p>
         </div>
-
         {renderDashboardByRole()}
       </div>
     </DashboardShell>

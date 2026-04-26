@@ -183,7 +183,7 @@ export default function AuthPage() {
   };
 
   const registrationRoles: UserRole[] = ['doctor', 'accountant', 'patient'];
-  const loginRoles: UserRole[] = ['admin', 'doctor', 'patient'];
+  const loginRoles: UserRole[] = ['admin', 'doctor', 'patient', 'accountant'];
 
   if (isUserLoading) {
     return (

@@ -2,11 +2,11 @@
 "use client"
 
 import React, { useState, useEffect } from 'react';
-import { Activity, ShieldCheck, Mail, Lock, Loader2, UserCircle, AlertCircle, UserPlus, LogIn, Shield } from 'lucide-react';
+import { Activity, Mail, Lock, Loader2, UserCircle, AlertCircle, UserPlus, LogIn, Shield } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
   Select,
@@ -36,7 +36,8 @@ export default function AuthPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
-  const [selectedRole, setSelectedRole] = useState<UserRole>('patient');
+  const [loginRole, setLoginRole] = useState<UserRole>('doctor');
+  const [registerRole, setRegisterRole] = useState<UserRole>('patient');
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState('login');
   
@@ -66,7 +67,7 @@ export default function AuthPage() {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email || !password) {
+    if (!email || !password || !loginRole) {
       setError(t.fillAllFields);
       return;
     }
@@ -85,7 +86,17 @@ export default function AuthPage() {
         await signOut(auth);
         setError(language === 'fa' 
           ? "حساب کاربری یافت شد اما پروفایل ثبت نشده است. لطفاً ثبت‌نام کنید." 
-          : "Account found but no profile registered. Please register first.");
+          : "Account found but no clinical profile registered. Please register first.");
+        setLoading(false);
+        return;
+      }
+
+      const profileData = userSnap.data();
+      if (profileData.role !== loginRole) {
+        await signOut(auth);
+        setError(language === 'fa'
+          ? `نقش انتخاب شده با پروفایل شما مطابقت ندارد. شما به عنوان ${t[profileData.role as keyof typeof t] || profileData.role} ثبت شده‌اید.`
+          : `Selected role does not match your profile. You are registered as a ${t[profileData.role as keyof typeof t] || ROLE_LABELS[profileData.role as UserRole]}.`);
         setLoading(false);
         return;
       }
@@ -99,7 +110,7 @@ export default function AuthPage() {
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email || !password || !fullName || !selectedRole) {
+    if (!email || !password || !fullName || !registerRole) {
       setError(t.fillAllFields);
       return;
     }
@@ -122,7 +133,7 @@ export default function AuthPage() {
         id: user.uid,
         email: user.email,
         fullName: fullName,
-        role: selectedRole,
+        role: registerRole,
         isActive: true,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -132,7 +143,7 @@ export default function AuthPage() {
       await setDoc(userRef, userData, { merge: true });
 
       // Role-specific initialization
-      if (selectedRole === 'doctor') {
+      if (registerRole === 'doctor') {
         const roleRef = doc(firestore, 'doctors', user.uid);
         await setDoc(roleRef, {
           id: user.uid,
@@ -143,7 +154,7 @@ export default function AuthPage() {
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         }, { merge: true });
-      } else if (selectedRole === 'patient') {
+      } else if (registerRole === 'patient') {
         const roleRef = doc(firestore, 'patients', user.uid);
         await setDoc(roleRef, {
           id: user.uid,
@@ -158,7 +169,7 @@ export default function AuthPage() {
           updatedAt: serverTimestamp(),
         }, { merge: true });
       } else {
-        const roleCollection = `roles_${selectedRole.replace('-', '_')}`;
+        const roleCollection = `roles_${registerRole.replace('-', '_')}`;
         const roleRef = doc(firestore, roleCollection, user.uid);
         await setDoc(roleRef, userData, { merge: true });
       }
@@ -170,8 +181,8 @@ export default function AuthPage() {
     }
   };
 
-  // Define roles allowed to register publicly
   const registrationRoles: UserRole[] = ['doctor', 'accountant', 'patient'];
+  const allRoles: UserRole[] = ['admin', 'doctor', 'receptionist', 'nurse', 'pharmacist', 'lab-technician', 'accountant', 'patient'];
 
   if (isUserLoading) {
     return (
@@ -253,6 +264,28 @@ export default function AuthPage() {
                     </div>
                   </div>
 
+                  <div className="space-y-2">
+                    <Label htmlFor="login-role" className={isRTL ? "w-full text-right block" : ""}>{t.clinicalRole}</Label>
+                    <div className="relative">
+                      <Shield className={cn("absolute top-3 h-4 w-4 text-muted-foreground z-10", isRTL ? "right-3" : "left-3")} />
+                      <Select 
+                        value={loginRole} 
+                        onValueChange={(value) => setLoginRole(value as UserRole)}
+                      >
+                        <SelectTrigger className={isRTL ? "pr-10 text-right" : "pl-10"}>
+                          <SelectValue placeholder={t.selectRole} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {allRoles.map((role) => (
+                            <SelectItem key={role} value={role}>
+                              {t[role as keyof typeof t] || ROLE_LABELS[role]}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+
                   <Button type="submit" className="w-full bg-primary py-6 text-lg font-semibold" disabled={loading}>
                     {loading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : (language === 'fa' ? "ورود" : "Login")}
                   </Button>
@@ -311,8 +344,8 @@ export default function AuthPage() {
                     <div className="relative">
                       <Shield className={cn("absolute top-3 h-4 w-4 text-muted-foreground z-10", isRTL ? "right-3" : "left-3")} />
                       <Select 
-                        value={selectedRole} 
-                        onValueChange={(value) => setSelectedRole(value as UserRole)}
+                        value={registerRole} 
+                        onValueChange={(value) => setRegisterRole(value as UserRole)}
                       >
                         <SelectTrigger className={isRTL ? "pr-10 text-right" : "pl-10"}>
                           <SelectValue placeholder={t.selectRole} />

@@ -92,6 +92,7 @@ export default function AuthPage() {
       }
 
       const profileData = userSnap.data();
+      // Check if selected login role matches registered profile role
       if (profileData.role !== loginRole) {
         await signOut(auth);
         setError(language === 'fa'
@@ -182,7 +183,7 @@ export default function AuthPage() {
   };
 
   const registrationRoles: UserRole[] = ['doctor', 'accountant', 'patient'];
-  const allRoles: UserRole[] = ['admin', 'doctor', 'receptionist', 'nurse', 'pharmacist', 'lab-technician', 'accountant', 'patient'];
+  const loginRoles: UserRole[] = ['admin', 'doctor', 'receptionist', 'patient'];
 
   if (isUserLoading) {
     return (
@@ -276,7 +277,7 @@ export default function AuthPage() {
                           <SelectValue placeholder={t.selectRole} />
                         </SelectTrigger>
                         <SelectContent>
-                          {allRoles.map((role) => (
+                          {loginRoles.map((role) => (
                             <SelectItem key={role} value={role}>
                               {t[role as keyof typeof t] || ROLE_LABELS[role]}
                             </SelectItem>

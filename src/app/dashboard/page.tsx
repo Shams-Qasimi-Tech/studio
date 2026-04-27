@@ -20,7 +20,8 @@ import {
   Clock,
   ClipboardList,
   HeartPulse,
-  LogOut
+  LogOut,
+  ShieldAlert
 } from 'lucide-react';
 import { 
   Card, 
@@ -64,35 +65,35 @@ export default function Dashboard() {
   }, [firestore, user?.uid]);
   const { data: userProfile, isLoading: isLoadingProfile } = useDoc(userProfileRef);
 
-  const role = (userProfile?.role as UserRole) || 'nurse';
+  const role = userProfile?.role as UserRole | undefined;
 
   const patientsRef = useMemoFirebase(() => {
-    if (!firestore || !user || !userProfile) return null;
+    if (!firestore || !user || !userProfile || !role) return null;
     const staffRoles = ['admin', 'doctor', 'receptionist', 'nurse'];
-    if (!staffRoles.includes(userProfile.role)) return null;
+    if (!staffRoles.includes(role)) return null;
     return collection(firestore, 'patients');
-  }, [firestore, user?.uid, userProfile?.role]);
+  }, [firestore, user?.uid, role]);
 
   const appointmentsRef = useMemoFirebase(() => {
-    if (!firestore || !user || !userProfile) return null;
+    if (!firestore || !user || !userProfile || !role) return null;
     const staffRoles = ['admin', 'doctor', 'receptionist', 'nurse'];
-    if (!staffRoles.includes(userProfile.role)) return null;
+    if (!staffRoles.includes(role)) return null;
     return collection(firestore, 'appointments');
-  }, [firestore, user?.uid, userProfile?.role]);
+  }, [firestore, user?.uid, role]);
 
   const labRequestsRef = useMemoFirebase(() => {
-    if (!firestore || !user || !userProfile) return null;
+    if (!firestore || !user || !userProfile || !role) return null;
     const permittedRoles = ['admin', 'doctor', 'nurse', 'lab-technician'];
-    if (!permittedRoles.includes(userProfile.role)) return null;
+    if (!permittedRoles.includes(role)) return null;
     return collection(firestore, 'lab_test_requests');
-  }, [firestore, user?.uid, userProfile?.role]);
+  }, [firestore, user?.uid, role]);
 
   const admissionsRef = useMemoFirebase(() => {
-    if (!firestore || !user || !userProfile) return null;
+    if (!firestore || !user || !userProfile || !role) return null;
     const staffRoles = ['admin', 'doctor', 'receptionist', 'nurse'];
-    if (!staffRoles.includes(userProfile.role)) return null;
+    if (!staffRoles.includes(role)) return null;
     return collection(firestore, 'admissions');
-  }, [firestore, user?.uid, userProfile?.role]);
+  }, [firestore, user?.uid, role]);
 
   const recentAppointmentsQuery = useMemoFirebase(() => {
     if (!appointmentsRef) return null;
@@ -106,7 +107,7 @@ export default function Dashboard() {
   
   const displayUser = useMemo(() => ({
     name: userProfile?.fullName || user?.email?.split('@')[0] || "Staff",
-    role: role,
+    role: role || 'patient',
     avatar: `https://picsum.photos/seed/${user?.uid || 'staff'}/100/100`
   }), [userProfile?.fullName, user?.email, user?.uid, role]);
 
@@ -128,6 +129,23 @@ export default function Dashboard() {
     );
   }
 
+  // Handle case where user is authenticated but has no role or is restricted
+  if (!role) {
+    return (
+      <DashboardShell user={displayUser}>
+        <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
+          <ShieldAlert className="h-12 w-12 text-destructive" />
+          <h1 className="text-xl font-bold">{isRTL ? "پروفایل در انتظار تأیید" : "Profile Pending Approval"}</h1>
+          <p className="text-muted-foreground text-center max-w-xs">
+            {isRTL 
+              ? "پروفایل کاربری شما هنوز نقشی دریافت نکرده است. لطفاً با مدیر سیستم تماس بگیرید." 
+              : "Your user profile has not been assigned a role yet. Please contact the administrator."}
+          </p>
+        </div>
+      </DashboardShell>
+    );
+  }
+
   const renderAdminDashboard = () => (
     <div className="grid gap-6">
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -136,7 +154,6 @@ export default function Dashboard() {
         <StatsCard title={t.totalDoctors} value="48" icon={Stethoscope} trend={{ value: 2, isUp: true }} />
         <StatsCard title={t.appointments} value={appointments?.length || '0'} icon={CalendarCheck} trend={{ value: 5, isUp: false }} />
         
-        {/* New Metrics */}
         <StatsCard title={t.availableBeds} value={metrics.availableBeds} icon={Bed} className="border border-primary/20" />
         <StatsCard title={t.pendingLabResults} value={metrics.pendingLabs} icon={FlaskConical} />
         <StatsCard title={t.todayAdmissions} value={metrics.todayAdmissions} icon={UserPlus} variant={metrics.todayAdmissions > 0 ? 'primary' : 'default'} />
@@ -246,10 +263,22 @@ export default function Dashboard() {
 
   const renderDashboardByRole = () => {
     switch (role) {
-      case 'admin': return renderAdminDashboard();
-      case 'doctor': return renderDoctorDashboard();
-      case 'patient': return renderPatientDashboard();
-      default: return renderAdminDashboard();
+      case 'admin':
+      case 'receptionist':
+      case 'accountant':
+        return renderAdminDashboard();
+      case 'doctor':
+      case 'nurse':
+        return renderDoctorDashboard();
+      case 'patient':
+        return renderPatientDashboard();
+      default:
+        return (
+          <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
+            <ShieldAlert className="h-12 w-12 mb-4 opacity-20" />
+            <p>{isRTL ? "دسترسی به داشبورد محدود شده است." : "Dashboard access restricted."}</p>
+          </div>
+        );
     }
   };
 

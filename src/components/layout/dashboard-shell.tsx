@@ -115,7 +115,7 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
   return (
     <div className={cn("flex min-h-screen bg-background text-foreground", isRTL ? "font-farsi text-right" : "")}>
       <aside className={cn("hidden w-64 border-r bg-card lg:block", isRTL ? "border-l border-r-0" : "")}>
-        <SidebarNav role={displayUser.role} />
+        <SidebarNav role={userProfile?.role || displayUser.role} />
       </aside>
 
       <div className="flex flex-1 flex-col overflow-hidden">
@@ -131,7 +131,7 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
                 <SheetHeader className="sr-only">
                   <SheetTitle>{isRTL ? 'منوی ناوبری' : 'Navigation Menu'}</SheetTitle>
                 </SheetHeader>
-                <SidebarNav role={displayUser.role} />
+                <SidebarNav role={userProfile?.role || displayUser.role} />
               </SheetContent>
             </Sheet>
             

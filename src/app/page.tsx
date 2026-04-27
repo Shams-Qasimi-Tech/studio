@@ -1,4 +1,3 @@
-
 "use client"
 
 import React, { useState, useEffect } from 'react';
@@ -187,8 +186,8 @@ export default function AuthPage() {
       
       const userRef = doc(firestore, 'users', user.uid);
       
-      // Store in dd/MM/yyyy format as requested
-      const dobFormatted = format(dobDate, 'dd/MM/yyyy');
+      // Store in yyyy-MM-dd format as requested
+      const dobStored = format(dobDate, 'yyyy-MM-dd');
 
       const userData = {
         id: user.uid,
@@ -197,7 +196,7 @@ export default function AuthPage() {
         role: registerRole,
         phoneNumber: phoneNumber,
         gender: gender,
-        dateOfBirth: dobFormatted,
+        dateOfBirth: dobStored,
         isActive: true,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -213,7 +212,7 @@ export default function AuthPage() {
         fullName: fullName,
         phoneNumber: phoneNumber,
         gender: gender,
-        dateOfBirth: dobFormatted,
+        dateOfBirth: dobStored,
         admissionStatus: "OPD",
         address: "Not Provided",
         emergencyContactName: "Not Provided",

@@ -1,4 +1,3 @@
-
 "use client"
 
 import * as React from "react"
@@ -54,12 +53,11 @@ function Calendar({
         range_middle:
           "aria-selected:bg-accent aria-selected:text-accent-foreground",
         hidden: "invisible",
-        // Dropdown styling for v9
-        dropdowns: "flex justify-center gap-1",
-        dropdown: "relative inline-flex items-center appearance-none bg-transparent py-1 px-2 text-sm font-medium focus:bg-accent cursor-pointer",
-        dropdown_icon: "ml-1 h-3 w-3 opacity-50",
-        dropdown_month: "relative inline-flex items-center",
-        dropdown_year: "relative inline-flex items-center",
+        // Enhanced Dropdown styling for v9
+        dropdowns: "flex items-center gap-1",
+        dropdown: "flex h-8 items-center rounded-md border border-input bg-background px-2 text-xs font-medium focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring cursor-pointer",
+        dropdown_month: "relative",
+        dropdown_year: "relative",
         ...classNames,
       }}
       components={{

@@ -1,4 +1,3 @@
-
 "use client"
 
 import React, { useState } from 'react';
@@ -54,6 +53,7 @@ import { useFirebase, useCollection, useDoc, useMemoFirebase, addDocumentNonBloc
 import { collection, serverTimestamp, query, orderBy, doc } from 'firebase/firestore';
 import { useLanguage } from '@/components/language-context';
 import { UserRole } from '@/lib/constants';
+import { cn } from '@/lib/utils';
 
 export default function AppointmentsPage() {
   const { firestore, user } = useFirebase();
@@ -256,7 +256,7 @@ export default function AppointmentsPage() {
           <div className="lg:col-span-8 flex flex-col gap-4">
             <div className={cn("flex flex-col gap-3 sm:flex-row sm:items-center", isRTL ? 'sm:flex-row-reverse' : '')}>
               <div className="relative flex-1">
-                <Search className={cn("absolute top-2.5 h-4 w-4 text-muted-foreground", isRTL ? 'right-2.5' : 'left-2.5')} />
+                <Search className={cn("absolute top-2.5 h-4 w-4 text-muted-foreground", isRTL ? "right-2.5" : "left-2.5")} />
                 <Input 
                   placeholder={t.searchAppointments} 
                   className={cn(isRTL ? 'pr-8 text-right' : 'pl-8', "bg-card h-10")}

@@ -22,7 +22,8 @@ import {
   FileText,
   ChevronRight,
   Download,
-  AlertCircle
+  AlertCircle,
+  Receipt
 } from 'lucide-react';
 import { 
   Card, 

@@ -36,13 +36,6 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/components/ui/tabs";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import { Calendar } from "@/components/ui/calendar";
-import { format } from "date-fns";
 import { useRouter } from 'next/navigation';
 import { useAuth, useFirestore, useUser } from '@/firebase';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
@@ -67,7 +60,11 @@ export default function AuthPage() {
   const [fullName, setFullName] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('+93');
   const [gender, setGender] = useState('female');
-  const [dobDate, setDobDate] = useState<Date | undefined>(undefined);
+  
+  // DOB Select States
+  const [dobDay, setDobDay] = useState('');
+  const [dobMonth, setDobMonth] = useState('');
+  const [dobYear, setDobYear] = useState('');
   
   // Visibility State
   const [showRegPassword, setShowRegPassword] = useState(false);
@@ -157,7 +154,7 @@ export default function AuthPage() {
     e.preventDefault();
     
     // Validation
-    if (!regEmail || !regPassword || !regConfirmPassword || !fullName || !dobDate) {
+    if (!regEmail || !regPassword || !regConfirmPassword || !fullName || !dobDay || !dobMonth || !dobYear) {
       setError(t.fillAllFields);
       return;
     }
@@ -178,6 +175,16 @@ export default function AuthPage() {
       return;
     }
 
+    // Construct Date and check for future
+    const selectedDate = new Date(parseInt(dobYear), parseInt(dobMonth) - 1, parseInt(dobDay));
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    if (selectedDate > today) {
+      setError(language === 'fa' ? "تاریخ تولد نمی‌تواند در آینده باشد." : "Date of birth cannot be in the future.");
+      return;
+    }
+
     setLoading(true);
     setError(null);
 
@@ -187,8 +194,8 @@ export default function AuthPage() {
       
       const userRef = doc(firestore, 'users', user.uid);
       
-      // Store in yyyy-MM-dd format as requested for clinical records
-      const dobStored = format(dobDate, 'yyyy-MM-dd');
+      // Store in yyyy-mm-dd format as requested
+      const dobStored = `${dobYear}-${dobMonth.padStart(2, '0')}-${dobDay.padStart(2, '0')}`;
 
       const userData = {
         id: user.uid,
@@ -230,6 +237,22 @@ export default function AuthPage() {
   };
 
   const currentYear = new Date().getFullYear();
+  const years = Array.from({ length: currentYear - 1950 + 1 }, (_, i) => (currentYear - i).toString());
+  const months = [
+    { value: '1', label: language === 'fa' ? 'ژانویه (1)' : 'January (1)' },
+    { value: '2', label: language === 'fa' ? 'فوریه (2)' : 'February (2)' },
+    { value: '3', label: language === 'fa' ? 'مارس (3)' : 'March (3)' },
+    { value: '4', label: language === 'fa' ? 'آوریل (4)' : 'April (4)' },
+    { value: '5', label: language === 'fa' ? 'مه (5)' : 'May (5)' },
+    { value: '6', label: language === 'fa' ? 'ژوئن (6)' : 'June (6)' },
+    { value: '7', label: language === 'fa' ? 'ژوئیه (7)' : 'July (7)' },
+    { value: '8', label: language === 'fa' ? 'اوت (8)' : 'August (8)' },
+    { value: '9', label: language === 'fa' ? 'سپتامبر (9)' : 'September (9)' },
+    { value: '10', label: language === 'fa' ? 'اکتبر (10)' : 'October (10)' },
+    { value: '11', label: language === 'fa' ? 'نوامبر (11)' : 'November (11)' },
+    { value: '12', label: language === 'fa' ? 'دسامبر (12)' : 'December (12)' },
+  ];
+  const days = Array.from({ length: 31 }, (_, i) => (i + 1).toString());
 
   return (
     <div className={cn("flex min-h-screen items-center justify-center bg-background p-4", isRTL ? "font-farsi" : "")}>
@@ -357,7 +380,7 @@ export default function AuthPage() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-4">
                     <div className="space-y-2">
                       <Label htmlFor="reg-gender" className={isRTL ? "w-full text-right block" : ""}>{t.gender}</Label>
                       <div className="relative">
@@ -376,35 +399,41 @@ export default function AuthPage() {
                     </div>
 
                     <div className="space-y-2">
-                      <Label htmlFor="reg-dob" className={isRTL ? "w-full text-right block" : ""}>{t.dob}</Label>
-                      <Popover>
-                        <PopoverTrigger asChild>
-                          <Button
-                            id="reg-dob"
-                            variant={"outline"}
-                            className={cn(
-                              "w-full justify-start text-left font-normal h-10 border-input bg-background relative",
-                              !dobDate && "text-muted-foreground",
-                              isRTL ? "flex-row-reverse pr-10" : "pl-10"
-                            )}
-                          >
-                            <CalendarIcon className={cn("absolute h-4 w-4 text-muted-foreground", isRTL ? "right-3" : "left-3")} />
-                            {dobDate ? format(dobDate, "dd/MM/yyyy") : (language === 'fa' ? "روز/ماه/سال" : "dd/mm/yyyy")}
-                          </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0" align="start">
-                          <Calendar
-                            mode="single"
-                            selected={dobDate}
-                            onSelect={setDobDate}
-                            initialFocus
-                            captionLayout="dropdown-buttons"
-                            startMonth={new Date(currentYear - 120, 0)}
-                            endMonth={new Date()}
-                            disabled={{ after: new Date() }}
-                          />
-                        </PopoverContent>
-                      </Popover>
+                      <Label className={isRTL ? "w-full text-right block" : ""}>{t.dob}</Label>
+                      <div className={cn("grid grid-cols-3 gap-2", isRTL ? "flex-row-reverse" : "")}>
+                        <Select value={dobDay} onValueChange={setDobDay}>
+                          <SelectTrigger className={isRTL ? "text-right" : ""}>
+                            <SelectValue placeholder={language === 'fa' ? "روز" : "Day"} />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {days.map(d => (
+                              <SelectItem key={d} value={d}>{d}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+
+                        <Select value={dobMonth} onValueChange={setDobMonth}>
+                          <SelectTrigger className={isRTL ? "text-right" : ""}>
+                            <SelectValue placeholder={language === 'fa' ? "ماه" : "Month"} />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {months.map(m => (
+                              <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+
+                        <Select value={dobYear} onValueChange={setDobYear}>
+                          <SelectTrigger className={isRTL ? "text-right" : ""}>
+                            <SelectValue placeholder={language === 'fa' ? "سال" : "Year"} />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {years.map(y => (
+                              <SelectItem key={y} value={y}>{y}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
                     </div>
                   </div>
 
@@ -490,3 +519,4 @@ export default function AuthPage() {
     </div>
   );
 }
+

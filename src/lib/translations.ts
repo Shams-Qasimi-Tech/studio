@@ -279,6 +279,22 @@ export const translations = {
     confirmPassword: 'Confirm Password',
     passwordsDoNotMatch: 'Passwords do not match.',
     invalidPhoneLength: 'Phone number must be exactly 9 digits long.',
+    // New Patient Portal labels
+    myAppointments: 'My Appointments',
+    medicalHistory: 'Medical History',
+    myLabResults: 'My Lab Results',
+    myBilling: 'My Billing',
+    noRecordsFound: 'No medical records yet',
+    noUpcomingAppointments: 'No upcoming appointments',
+    noLabResultsFound: 'No lab results found',
+    noInvoicesFound: 'No billing invoices found',
+    cancelAppointment: 'Cancel',
+    reschedule: 'Reschedule',
+    viewReport: 'View Report',
+    downloadInvoice: 'Download Invoice',
+    paid: 'Paid',
+    unpaid: 'Unpaid',
+    partial: 'Partial',
     dir: 'ltr' as const
   },
   fa: {
@@ -558,6 +574,22 @@ export const translations = {
     confirmPassword: 'تأیید رمز عبور',
     passwordsDoNotMatch: 'رمزهای عبور با هم مطابقت ندارند.',
     invalidPhoneLength: 'شماره تلفن باید دقیقاً ۹ رقم باشد.',
+    // New Patient Portal labels
+    myAppointments: 'نوبت‌های من',
+    medicalHistory: 'سوابق پزشکی',
+    myLabResults: 'آزمایش‌های من',
+    myBilling: 'صورتحساب‌های من',
+    noRecordsFound: 'سابقه پزشکی ثبت نشده است',
+    noUpcomingAppointments: 'نوبت آینده‌ای وجود ندارد',
+    noLabResultsFound: 'نتیجه آزمایشی یافت نشد',
+    noInvoicesFound: 'صورتحسابی صادر نشده است',
+    cancelAppointment: 'لغو نوبت',
+    reschedule: 'تغییر زمان',
+    viewReport: 'مشاهده گزارش',
+    downloadInvoice: 'دانلود فاکتور',
+    paid: 'پرداخت شده',
+    unpaid: 'پرداخت نشده',
+    partial: 'پرداخت جزئی',
     dir: 'rtl' as const
   }
 };

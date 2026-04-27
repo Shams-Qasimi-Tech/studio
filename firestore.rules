@@ -58,65 +58,67 @@ service cloud.firestore {
     match /roles_accountant/{userId} { allow read: if isSignedIn(); allow write: if isOwner(userId) || isAdmin(); }
 
     match /doctors/{doctorId} {
-      allow get, list: if isStaff();
+      allow get, list: if isSignedIn();
       allow create, update: if isOwner(doctorId) || isAdmin() || isReceptionist();
       allow delete: if isAdmin();
     }
 
     match /patients/{patientId} {
-      allow get, list: if isStaff();
-      allow create, update: if isStaff();
+      allow get: if isOwner(patientId) || isStaff();
+      allow list: if isStaff();
+      allow create, update: if isStaff() || isOwner(patientId);
       allow delete: if isAdmin();
     }
 
     match /appointments/{appointmentId} {
-      allow get, list: if isStaff();
-      allow create, update: if isStaff();
+      allow get, list: if isStaff() || (isSignedIn() && resource.data.patientId == request.auth.uid);
+      allow create: if isSignedIn();
+      allow update: if isStaff() || (isSignedIn() && resource.data.patientId == request.auth.uid);
       allow delete: if isAdmin() || isReceptionist();
     }
 
     match /admissions/{admissionId} {
-      allow get, list: if isStaff();
+      allow get, list: if isStaff() || (isSignedIn() && resource.data.patientId == request.auth.uid);
       allow create, update: if isStaff();
       allow delete: if isAdmin();
     }
 
     match /emrs/{emrId} {
-      allow get, list: if isAdmin() || isDoctor() || isNurse();
+      allow get, list: if isAdmin() || isDoctor() || isNurse() || (isSignedIn() && resource.data.patientId == request.auth.uid);
       allow create: if isDoctor();
       allow update: if isAdmin() || (isSignedIn() && resource.data.doctorId == request.auth.uid);
       allow delete: if isAdmin();
     }
 
     match /prescriptions/{prescriptionId} {
-      allow get, list: if isAdmin() || isDoctor() || isNurse() || isPharmacist();
+      allow get, list: if isAdmin() || isDoctor() || isNurse() || isPharmacist() || (isSignedIn() && resource.data.patientId == request.auth.uid);
       allow create: if isDoctor();
       allow update: if isAdmin() || isPharmacist() || (isSignedIn() && resource.data.doctorId == request.auth.uid);
       allow delete: if isAdmin();
     }
 
     match /medicines/{medicineId} {
-      allow get, list: if isStaff();
+      allow get, list: if isSignedIn();
       allow create, update: if isAdmin() || isPharmacist();
       allow delete: if isAdmin();
     }
 
     match /lab_test_requests/{requestId} {
-      allow get, list: if isAdmin() || isDoctor() || isNurse() || isLabTech();
+      allow get, list: if isAdmin() || isDoctor() || isNurse() || isLabTech() || (isSignedIn() && resource.data.patientId == request.auth.uid);
       allow create: if isDoctor() || isNurse();
       allow update: if isAdmin() || isLabTech() || (isSignedIn() && resource.data.doctorId == request.auth.uid);
       allow delete: if isAdmin();
     }
 
     match /lab_results/{resultId} {
-      allow get, list: if isAdmin() || isDoctor() || isNurse() || isLabTech();
+      allow get, list: if isAdmin() || isDoctor() || isNurse() || isLabTech() || (isSignedIn() && resource.data.patientId == request.auth.uid);
       allow create: if isLabTech();
       allow update: if isAdmin() || isLabTech() || isDoctor();
       allow delete: if isAdmin();
     }
 
     match /invoices/{invoiceId} {
-      allow get, list: if isAdmin() || isAccountant() || isReceptionist();
+      allow get, list: if isAdmin() || isAccountant() || isReceptionist() || (isSignedIn() && resource.data.patientId == request.auth.uid);
       allow create, update: if isAdmin() || isAccountant() || isReceptionist();
       allow delete: if isAdmin();
     }

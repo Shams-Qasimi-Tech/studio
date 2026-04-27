@@ -17,7 +17,9 @@ import {
   Settings,
   ShieldCheck,
   Activity,
-  LogOut
+  LogOut,
+  FileText,
+  Bell
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { UserRole } from '@/lib/constants';
@@ -33,15 +35,19 @@ interface NavItem {
 }
 
 const navItems: NavItem[] = [
-  { id: 'dashboard', href: '/dashboard', icon: LayoutDashboard, roles: ['admin', 'doctor', 'receptionist', 'nurse', 'pharmacist', 'lab-technician', 'accountant'] },
+  { id: 'dashboard', href: '/dashboard', icon: LayoutDashboard, roles: ['admin', 'doctor', 'receptionist', 'nurse', 'pharmacist', 'lab-technician', 'accountant', 'patient'] },
   { id: 'patients', href: '/patients', icon: Users, roles: ['admin', 'doctor', 'receptionist', 'nurse'] },
   { id: 'doctors', href: '/doctors', icon: Stethoscope, roles: ['admin', 'receptionist'] },
   { id: 'appointments', href: '/appointments', icon: Calendar, roles: ['admin', 'doctor', 'receptionist'] },
+  { id: 'myAppointments', href: '/appointments', icon: Calendar, roles: ['patient'] },
   { id: 'admissions', href: '/admissions', icon: Bed, roles: ['admin', 'nurse', 'receptionist', 'doctor'] },
+  { id: 'medicalHistory', href: '/patients', icon: FileText, roles: ['patient'] },
   { id: 'laboratory', href: '/laboratory', icon: Microscope, roles: ['admin', 'lab-technician', 'doctor'] },
+  { id: 'myLabResults', href: '/laboratory', icon: Microscope, roles: ['patient'] },
   { id: 'billing', href: '/billing', icon: Receipt, roles: ['admin', 'accountant'] },
+  { id: 'myBilling', href: '/billing', icon: Receipt, roles: ['patient'] },
   { id: 'staffAdmin', href: '/staff', icon: ShieldCheck, roles: ['admin'] },
-  { id: 'settings', href: '/settings', icon: Settings, roles: ['admin', 'doctor', 'receptionist', 'nurse', 'pharmacist', 'lab-technician', 'accountant'] },
+  { id: 'settings', href: '/settings', icon: Settings, roles: ['admin', 'doctor', 'receptionist', 'nurse', 'pharmacist', 'lab-technician', 'accountant', 'patient'] },
 ];
 
 export function SidebarNav({ role }: { role: UserRole }) {
@@ -74,11 +80,11 @@ export function SidebarNav({ role }: { role: UserRole }) {
         {navItems
           .filter(item => item.roles.includes(role))
           .map((item) => {
-            const isActive = pathname.startsWith(item.href);
+            const isActive = pathname === item.href;
             const label = (t as any)[item.id] || item.id;
             return (
               <Link
-                key={item.href}
+                key={item.id}
                 href={item.href}
                 className={cn(
                   "group flex items-center gap-4 rounded-xl px-4 py-3 text-sm font-semibold transition-all duration-200",

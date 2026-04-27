@@ -17,13 +17,19 @@ import {
   ClipboardList,
   HeartPulse,
   LogOut,
-  ShieldAlert
+  ShieldAlert,
+  Calendar,
+  FileText,
+  ChevronRight,
+  Download,
+  AlertCircle
 } from 'lucide-react';
 import { 
   Card, 
   CardHeader, 
   CardTitle, 
-  CardContent 
+  CardContent,
+  CardDescription
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -33,7 +39,7 @@ import {
   AreaChart, Area
 } from 'recharts';
 import { useFirebase, useCollection, useDoc, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy, limit, doc } from 'firebase/firestore';
+import { collection, query, orderBy, limit, doc, where } from 'firebase/firestore';
 import { useLanguage } from '@/components/language-context';
 import { cn } from '@/lib/utils';
 import { UserRole } from '@/lib/constants';
@@ -76,6 +82,7 @@ export default function Dashboard() {
   const { data: roleLookup, isLoading: isRoleLookupLoading } = useDoc(roleLookupRef);
   const isAuthorizedStaff = role && role !== 'patient' && !!roleLookup;
 
+  // --- Staff Specific References ---
   const patientsRef = useMemoFirebase(() => {
     if (!firestore || !userId || !isAuthorizedStaff) return null;
     const staffRoles = ['admin', 'doctor', 'receptionist', 'nurse'];
@@ -83,7 +90,7 @@ export default function Dashboard() {
     return collection(firestore, 'patients');
   }, [firestore, userId, isAuthorizedStaff, role]);
 
-  const appointmentsRef = useMemoFirebase(() => {
+  const staffAppointmentsRef = useMemoFirebase(() => {
     if (!firestore || !userId || !isAuthorizedStaff) return null;
     const staffRoles = ['admin', 'doctor', 'receptionist', 'nurse'];
     if (!staffRoles.includes(role as string)) return null;
@@ -104,15 +111,56 @@ export default function Dashboard() {
     return collection(firestore, 'admissions');
   }, [firestore, userId, isAuthorizedStaff, role]);
 
-  const recentAppointmentsQuery = useMemoFirebase(() => {
-    if (!appointmentsRef) return null;
-    return query(appointmentsRef, orderBy('appointmentDateTime', 'desc'), limit(5));
-  }, [appointmentsRef]);
+  // --- Patient Specific References ---
+  const patientAppointmentsQuery = useMemoFirebase(() => {
+    if (!firestore || !userId || role !== 'patient') return null;
+    return query(
+      collection(firestore, 'appointments'), 
+      where('patientId', '==', userId),
+      orderBy('appointmentDateTime', 'asc'),
+      limit(5)
+    );
+  }, [firestore, userId, role]);
 
-  const { data: patients } = useCollection(patientsRef);
-  const { data: appointments } = useCollection(recentAppointmentsQuery);
-  const { data: labRequests } = useCollection(labRequestsRef);
-  const { data: admissions } = useCollection(admissionsRef);
+  const patientEmrsQuery = useMemoFirebase(() => {
+    if (!firestore || !userId || role !== 'patient') return null;
+    return query(
+      collection(firestore, 'emrs'),
+      where('patientId', '==', userId),
+      orderBy('visitDate', 'desc'),
+      limit(3)
+    );
+  }, [firestore, userId, role]);
+
+  const patientLabsQuery = useMemoFirebase(() => {
+    if (!firestore || !userId || role !== 'patient') return null;
+    return query(
+      collection(firestore, 'lab_test_requests'),
+      where('patientId', '==', userId),
+      orderBy('requestedDate', 'desc'),
+      limit(5)
+    );
+  }, [firestore, userId, role]);
+
+  const patientInvoicesQuery = useMemoFirebase(() => {
+    if (!firestore || !userId || role !== 'patient') return null;
+    return query(
+      collection(firestore, 'invoices'),
+      where('patientId', '==', userId),
+      orderBy('invoiceDate', 'desc'),
+      limit(3)
+    );
+  }, [firestore, userId, role]);
+
+  const { data: staffPatients } = useCollection(patientsRef);
+  const { data: staffAppointments } = useCollection(staffAppointmentsRef);
+  const { data: staffLabRequests } = useCollection(labRequestsRef);
+  const { data: staffAdmissions } = useCollection(admissionsRef);
+
+  const { data: patientAppointments } = useCollection(patientAppointmentsQuery);
+  const { data: patientEmrs } = useCollection(patientEmrsQuery);
+  const { data: patientLabs } = useCollection(patientLabsQuery);
+  const { data: patientInvoices } = useCollection(patientInvoicesQuery);
   
   const displayUser = useMemo(() => ({
     name: userProfile?.fullName || user?.email?.split('@')[0] || "Staff",
@@ -124,12 +172,12 @@ export default function Dashboard() {
     if (!mounted) return { pendingLabs: 0, todayAdmissions: 0, discharged: 0, availableBeds: 24 };
     const today = new Date().toISOString().split('T')[0];
     return {
-      pendingLabs: labRequests?.filter(r => r.status === 'Pending').length || 0,
-      todayAdmissions: admissions?.filter(a => a.admissionDate?.startsWith(today)).length || 0,
-      discharged: admissions?.filter(a => a.currentStatus === 'Discharged').length || 0,
-      availableBeds: 24 - (admissions?.filter(a => a.currentStatus === 'Admitted').length || 0)
+      pendingLabs: staffLabRequests?.filter(r => r.status === 'Pending').length || 0,
+      todayAdmissions: staffAdmissions?.filter(a => a.admissionDate?.startsWith(today)).length || 0,
+      discharged: staffAdmissions?.filter(a => a.currentStatus === 'Discharged').length || 0,
+      availableBeds: 24 - (staffAdmissions?.filter(a => a.currentStatus === 'Admitted').length || 0)
     };
-  }, [labRequests, admissions, mounted]);
+  }, [staffLabRequests, staffAdmissions, mounted]);
 
   if (!mounted || isUserLoading || isLoadingProfile || (role && role !== 'patient' && isRoleLookupLoading)) {
     return (
@@ -158,10 +206,10 @@ export default function Dashboard() {
   const renderAdminDashboard = () => (
     <div className="grid gap-6">
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <StatsCard title={t.totalPatients} value={patients?.length || '0'} icon={Users} trend={{ value: 12, isUp: true }} />
+        <StatsCard title={t.totalPatients} value={staffPatients?.length || '0'} icon={Users} trend={{ value: 12, isUp: true }} />
         <StatsCard title={t.revenue} value="$45,200" icon={CreditCard} variant="primary" trend={{ value: 8, isUp: true }} />
         <StatsCard title={t.availableBeds} value={metrics.availableBeds} icon={Bed} className="border border-primary/20" />
-        <StatsCard title={t.appointments} value={appointments?.length || '0'} icon={CalendarCheck} trend={{ value: 5, isUp: false }} />
+        <StatsCard title={t.appointments} value={staffAppointments?.length || '0'} icon={CalendarCheck} trend={{ value: 5, isUp: false }} />
         
         <StatsCard title={t.pendingLabResults} value={metrics.pendingLabs} icon={FlaskConical} />
         <StatsCard title={t.todayAdmissions} value={metrics.todayAdmissions} icon={UserPlus} variant={metrics.todayAdmissions > 0 ? 'primary' : 'default'} />
@@ -189,7 +237,7 @@ export default function Dashboard() {
             <CardTitle>{t.recentActivity}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            {appointments?.slice(0, 4).map((apt) => (
+            {staffAppointments?.slice(0, 4).map((apt) => (
               <div key={apt.id} className={cn("flex items-center gap-3 p-3 rounded-lg border bg-muted/20", isRTL ? "flex-row-reverse text-right" : "")}>
                 <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-primary"><Clock className="h-4 w-4" /></div>
                 <div className="flex-1">
@@ -219,7 +267,7 @@ export default function Dashboard() {
           <Link href="/appointments" className="text-xs text-primary font-bold">{t.viewAll}</Link>
         </CardHeader>
         <CardContent className="space-y-4">
-          {appointments?.map((apt) => (
+          {staffAppointments?.map((apt) => (
             <div key={apt.id} className={cn("flex items-center justify-between p-4 rounded-xl border", isRTL ? "flex-row-reverse" : "")}>
               <div className={cn("flex items-center gap-3", isRTL ? "flex-row-reverse" : "")}>
                 <Avatar className="h-10 w-10"><AvatarFallback>{apt.patientName?.[0]}</AvatarFallback></Avatar>
@@ -238,6 +286,7 @@ export default function Dashboard() {
 
   const renderPatientDashboard = () => (
     <div className="flex flex-col gap-6">
+      {/* Welcome Hero */}
       <div className={cn("p-8 rounded-3xl bg-primary text-primary-foreground shadow-xl relative overflow-hidden", isRTL ? "text-right" : "")}>
         <div className="relative z-10">
           <h2 className="text-3xl font-bold font-headline mb-2">{t.welcome}, {displayUser.name}</h2>
@@ -245,26 +294,183 @@ export default function Dashboard() {
         </div>
         <HeartPulse className="absolute bottom-[-20px] right-[-20px] h-48 w-48 opacity-10" />
       </div>
-      
-      <div className="grid gap-6 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>{t.upcomingAppointments}</CardTitle>
-          </CardHeader>
-          <CardContent className="h-40 flex flex-col items-center justify-center text-muted-foreground italic">
-            <CalendarCheck className="h-8 w-8 mb-2 opacity-20" />
-            <p className="text-sm">{t.noAppointmentsScheduled}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>{language === 'fa' ? "آخرین سوابق" : "Recent Records"}</CardTitle>
-          </CardHeader>
-          <CardContent className="h-40 flex flex-col items-center justify-center text-muted-foreground italic">
-            <ClipboardList className="h-8 w-8 mb-2 opacity-20" />
-            <p className="text-sm">{language === 'fa' ? "هیچ سابقه پزشکی فعالی یافت نشد." : "No active medical history found."}</p>
-          </CardContent>
-        </Card>
+
+      <div className="grid gap-6 lg:grid-cols-12">
+        {/* Main Content Area */}
+        <div className="lg:col-span-8 space-y-6">
+          {/* Upcoming Appointments */}
+          <Card className="border-none shadow-sm overflow-hidden">
+            <CardHeader className={cn("flex flex-row items-center justify-between bg-primary/5", isRTL ? "flex-row-reverse" : "")}>
+              <div className={isRTL ? "text-right" : ""}>
+                <CardTitle className="text-lg font-headline flex items-center gap-2">
+                  <Calendar className="h-5 w-5 text-primary" /> {t.upcomingAppointments}
+                </CardTitle>
+                <CardDescription className="text-xs">{t.manageSchedules}</CardDescription>
+              </div>
+              <Link href="/appointments" className="text-xs font-bold text-primary hover:underline">{t.viewAll}</Link>
+            </CardHeader>
+            <CardContent className="p-0">
+              {patientAppointments && patientAppointments.length > 0 ? (
+                <div className="divide-y">
+                  {patientAppointments.map((apt) => (
+                    <div key={apt.id} className={cn("p-4 flex items-center justify-between hover:bg-muted/30 transition-colors", isRTL ? "flex-row-reverse" : "")}>
+                      <div className={cn("flex items-center gap-4", isRTL ? "flex-row-reverse" : "")}>
+                        <div className="bg-primary/10 p-2 rounded-lg text-primary">
+                          <Clock className="h-5 w-5" />
+                        </div>
+                        <div className={isRTL ? "text-right" : ""}>
+                          <p className="font-bold text-sm">{apt.doctorName || "Dr. Staff"}</p>
+                          <div className={cn("flex items-center gap-2 text-xs text-muted-foreground mt-0.5", isRTL ? "flex-row-reverse" : "")}>
+                            <span>{new Date(apt.appointmentDateTime).toLocaleDateString(language === 'fa' ? 'fa-IR' : 'en-US')}</span>
+                            <span>•</span>
+                            <span>{new Date(apt.appointmentDateTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div className={cn("flex items-center gap-2", isRTL ? "flex-row-reverse" : "")}>
+                        <Badge variant="outline" className="text-[10px] font-bold h-6">{t[apt.status?.toLowerCase() as keyof typeof t] || apt.status}</Badge>
+                        <Button variant="ghost" size="sm" className="text-destructive h-8 text-[10px] font-bold">{t.cancelAppointment}</Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="p-12 text-center text-muted-foreground italic flex flex-col items-center gap-2">
+                  <CalendarCheck className="h-10 w-10 opacity-10" />
+                  <p className="text-sm">{t.noUpcomingAppointments}</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Recent Medical Records (EMRs) */}
+          <Card className="border-none shadow-sm overflow-hidden">
+            <CardHeader className={cn("flex flex-row items-center justify-between bg-primary/5", isRTL ? "flex-row-reverse" : "")}>
+              <div className={isRTL ? "text-right" : ""}>
+                <CardTitle className="text-lg font-headline flex items-center gap-2">
+                  <FileText className="h-5 w-5 text-primary" /> {t.medicalHistory}
+                </CardTitle>
+                <CardDescription className="text-xs">{t.manageMedicalRecords}</CardDescription>
+              </div>
+            </CardHeader>
+            <CardContent className="p-0">
+              {patientEmrs && patientEmrs.length > 0 ? (
+                <div className="divide-y">
+                  {patientEmrs.map((record) => (
+                    <div key={record.id} className={cn("p-5 group hover:bg-muted/10 transition-colors", isRTL ? "text-right" : "")}>
+                      <div className={cn("flex items-start justify-between mb-2", isRTL ? "flex-row-reverse" : "")}>
+                        <div>
+                          <p className="font-bold text-foreground">
+                            {record.diagnosis?.join(', ') || t.checkup}
+                          </p>
+                          <p className="text-xs text-muted-foreground mt-1">
+                            {t.doctor}: {record.doctorName || 'Attending Physician'} • {new Date(record.visitDate).toLocaleDateString(language === 'fa' ? 'fa-IR' : 'en-US')}
+                          </p>
+                        </div>
+                        <Button variant="outline" size="sm" className="h-7 text-[10px] font-bold group-hover:bg-primary group-hover:text-white transition-all">
+                          {t.viewAll} <ChevronRight className={cn("h-3 w-3 ml-1", isRTL ? "rotate-180 mr-1 ml-0" : "")} />
+                        </Button>
+                      </div>
+                      <p className="text-xs text-muted-foreground line-clamp-2 italic leading-relaxed">
+                        {record.notes}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="p-12 text-center text-muted-foreground italic flex flex-col items-center gap-2">
+                  <ClipboardList className="h-10 w-10 opacity-10" />
+                  <p className="text-sm">{t.noRecordsFound}</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Sidebar Widgets area */}
+        <div className="lg:col-span-4 space-y-6">
+          {/* Lab Results widget */}
+          <Card className="border-none shadow-sm overflow-hidden">
+            <CardHeader className={cn("bg-primary/5 pb-4", isRTL ? "text-right" : "")}>
+              <CardTitle className="text-md font-headline flex items-center gap-2">
+                <FlaskConical className="h-4 w-4 text-primary" /> {t.laboratory}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="p-0">
+              {patientLabs && patientLabs.length > 0 ? (
+                <div className="divide-y">
+                  {patientLabs.map((lab) => (
+                    <div key={lab.id} className={cn("p-4 hover:bg-muted/20 transition-colors", isRTL ? "text-right" : "")}>
+                      <p className="text-xs font-bold truncate">{lab.testNames?.join(', ')}</p>
+                      <div className={cn("flex items-center justify-between mt-2", isRTL ? "flex-row-reverse" : "")}>
+                        <Badge variant={lab.status === 'Completed' ? 'default' : 'secondary'} className="text-[9px] h-5">
+                          {t[lab.status?.toLowerCase() as keyof typeof t] || lab.status}
+                        </Badge>
+                        {lab.status === 'Completed' && (
+                          <Button variant="ghost" size="sm" className="h-6 text-primary p-0 h-fit hover:bg-transparent">
+                            <span className="text-[10px] font-bold mr-1">{t.viewReport}</span>
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="p-8 text-center text-muted-foreground italic text-xs">
+                  {t.noLabResultsFound}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Billing widget */}
+          <Card className="border-none shadow-sm overflow-hidden">
+            <CardHeader className={cn("bg-primary/5 pb-4", isRTL ? "text-right" : "")}>
+              <CardTitle className="text-md font-headline flex items-center gap-2">
+                <Receipt className="h-4 w-4 text-primary" /> {t.billing}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="p-0">
+              {patientInvoices && patientInvoices.length > 0 ? (
+                <div className="divide-y">
+                  {patientInvoices.map((invoice) => (
+                    <div key={invoice.id} className={cn("p-4", isRTL ? "text-right" : "")}>
+                      <div className={cn("flex items-center justify-between mb-2", isRTL ? "flex-row-reverse" : "")}>
+                        <span className="text-xs font-bold">${invoice.totalAmount}</span>
+                        <Badge className={cn("text-[9px] h-5", invoice.status === 'Paid' ? 'bg-emerald-500' : 'bg-destructive')}>
+                          {t[invoice.status?.toLowerCase() as keyof typeof t] || invoice.status}
+                        </Badge>
+                      </div>
+                      <div className={cn("flex items-center justify-between", isRTL ? "flex-row-reverse" : "")}>
+                        <p className="text-[10px] text-muted-foreground">{new Date(invoice.invoiceDate).toLocaleDateString()}</p>
+                        <Button variant="ghost" size="icon" className="h-6 w-6 text-primary"><Download className="h-3 w-3" /></Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="p-8 text-center text-muted-foreground italic text-xs">
+                  {t.noInvoicesFound}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Health Notice Widget */}
+          <Card className="border-none bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/30 overflow-hidden">
+            <CardContent className="p-5 space-y-3">
+              <div className={cn("flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-bold", isRTL ? "flex-row-reverse" : "")}>
+                <AlertCircle className="h-5 w-5" />
+                <span className="text-sm">{isRTL ? "نکته سلامتی" : "Health Tip"}</span>
+              </div>
+              <p className="text-xs text-emerald-800/80 dark:text-emerald-400/80 leading-relaxed">
+                {isRTL 
+                  ? "نوشیدن آب کافی و ورزش منظم روزانه می‌تواند تا ۳۰٪ خطر بیماری‌های قلبی را کاهش دهد."
+                  : "Staying hydrated and maintaining regular daily exercise can reduce heart disease risk by up to 30%."}
+              </p>
+            </CardContent>
+          </Card>
+        </div>
       </div>
     </div>
   );

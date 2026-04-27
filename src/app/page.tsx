@@ -395,8 +395,8 @@ export default function AuthPage() {
                             onSelect={setDobDate}
                             initialFocus
                             captionLayout="dropdown-buttons"
-                            fromYear={1900}
-                            toYear={new Date().getFullYear()}
+                            startMonth={new Date(1900, 0)}
+                            endMonth={new Date()}
                           />
                         </PopoverContent>
                       </Popover>

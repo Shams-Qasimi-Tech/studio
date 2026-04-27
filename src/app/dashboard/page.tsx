@@ -113,13 +113,14 @@ export default function Dashboard() {
   }, [firestore, userId, isAuthorizedStaff, role]);
 
   // --- Patient Specific References ---
+  // To avoid composite index requirements (equality + range/order), we fetch by ID 
+  // and sort on the client side using useMemo.
   const patientAppointmentsQuery = useMemoFirebase(() => {
     if (!firestore || !userId || role !== 'patient') return null;
     return query(
       collection(firestore, 'appointments'), 
       where('patientId', '==', userId),
-      orderBy('appointmentDateTime', 'asc'),
-      limit(5)
+      limit(50)
     );
   }, [firestore, userId, role]);
 
@@ -128,8 +129,7 @@ export default function Dashboard() {
     return query(
       collection(firestore, 'emrs'),
       where('patientId', '==', userId),
-      orderBy('visitDate', 'desc'),
-      limit(3)
+      limit(50)
     );
   }, [firestore, userId, role]);
 
@@ -138,8 +138,7 @@ export default function Dashboard() {
     return query(
       collection(firestore, 'lab_test_requests'),
       where('patientId', '==', userId),
-      orderBy('requestedDate', 'desc'),
-      limit(5)
+      limit(50)
     );
   }, [firestore, userId, role]);
 
@@ -148,8 +147,7 @@ export default function Dashboard() {
     return query(
       collection(firestore, 'invoices'),
       where('patientId', '==', userId),
-      orderBy('invoiceDate', 'desc'),
-      limit(3)
+      limit(50)
     );
   }, [firestore, userId, role]);
 
@@ -158,10 +156,39 @@ export default function Dashboard() {
   const { data: staffLabRequests } = useCollection(labRequestsRef);
   const { data: staffAdmissions } = useCollection(admissionsRef);
 
-  const { data: patientAppointments } = useCollection(patientAppointmentsQuery);
-  const { data: patientEmrs } = useCollection(patientEmrsQuery);
-  const { data: patientLabs } = useCollection(patientLabsQuery);
-  const { data: patientInvoices } = useCollection(patientInvoicesQuery);
+  const { data: rawPatientAppointments } = useCollection(patientAppointmentsQuery);
+  const { data: rawPatientEmrs } = useCollection(patientEmrsQuery);
+  const { data: rawPatientLabs } = useCollection(patientLabsQuery);
+  const { data: rawPatientInvoices } = useCollection(patientInvoicesQuery);
+
+  // Client-side sorting for patients to avoid Firestore index errors
+  const patientAppointments = useMemo(() => {
+    if (!rawPatientAppointments) return null;
+    return [...rawPatientAppointments]
+      .sort((a, b) => new Date(a.appointmentDateTime || 0).getTime() - new Date(b.appointmentDateTime || 0).getTime())
+      .slice(0, 5);
+  }, [rawPatientAppointments]);
+
+  const patientEmrs = useMemo(() => {
+    if (!rawPatientEmrs) return null;
+    return [...rawPatientEmrs]
+      .sort((a, b) => new Date(b.visitDate || 0).getTime() - new Date(a.visitDate || 0).getTime())
+      .slice(0, 3);
+  }, [rawPatientEmrs]);
+
+  const patientLabs = useMemo(() => {
+    if (!rawPatientLabs) return null;
+    return [...rawPatientLabs]
+      .sort((a, b) => new Date(b.requestedDate || 0).getTime() - new Date(a.requestedDate || 0).getTime())
+      .slice(0, 5);
+  }, [rawPatientLabs]);
+
+  const patientInvoices = useMemo(() => {
+    if (!rawPatientInvoices) return null;
+    return [...rawPatientInvoices]
+      .sort((a, b) => new Date(b.invoiceDate || 0).getTime() - new Date(a.invoiceDate || 0).getTime())
+      .slice(0, 3);
+  }, [rawPatientInvoices]);
   
   const displayUser = useMemo(() => ({
     name: userProfile?.fullName || user?.email?.split('@')[0] || "Staff",
@@ -509,3 +536,4 @@ export default function Dashboard() {
     </DashboardShell>
   );
 }
+

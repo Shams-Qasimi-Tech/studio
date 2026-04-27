@@ -6,8 +6,7 @@ service cloud.firestore {
     /**
      * HEALTHSPHERE EHR SECURITY RULES
      * 
-     * Optimized for performance and reliability by simplifying lookup logic
-     * and ensuring consistent staff verification.
+     * Optimized for performance and reliability using Authorization Independence (exists-only).
      */
 
     // --- HELPER FUNCTIONS ---
@@ -20,7 +19,7 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    // Simplified role-based lookup functions
+    // Role-based lookup functions using dedicated collections
     function hasRole(roleCollection) {
       return isSignedIn() && exists(/databases/$(database)/documents/$(roleCollection)/$(request.auth.uid));
     }
@@ -31,17 +30,14 @@ service cloud.firestore {
     function isPharmacist() { return hasRole('roles_pharmacist'); }
     function isLabTech() { return hasRole('roles_lab_technician'); }
     function isAccountant() { return hasRole('roles_accountant'); }
-    
-    function isDoctor() {
-      return isSignedIn() && exists(/databases/$(database)/documents/doctors/$(request.auth.uid));
-    }
+    function isDoctor() { return hasRole('doctors'); }
 
     /**
      * Staff access helper. 
-     * Uses the 'users' collection as the primary source of truth for all authenticated staff.
+     * Verified via existence in any staff role collection.
      */
     function isStaff() {
-      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+      return isAdmin() || isDoctor() || isNurse() || isReceptionist() || isPharmacist() || isLabTech() || isAccountant();
     }
 
     // --- COLLECTION RULES ---
@@ -63,8 +59,7 @@ service cloud.firestore {
 
     match /doctors/{doctorId} {
       allow get, list: if isStaff();
-      allow create: if isOwner(doctorId) || isAdmin() || isReceptionist();
-      allow update: if isOwner(doctorId) || isAdmin() || isReceptionist();
+      allow create, update: if isOwner(doctorId) || isAdmin() || isReceptionist();
       allow delete: if isAdmin();
     }
 
@@ -89,14 +84,14 @@ service cloud.firestore {
     match /emrs/{emrId} {
       allow get, list: if isAdmin() || isDoctor() || isNurse();
       allow create: if isDoctor();
-      allow update: if isAdmin() || resource.data.doctorId == request.auth.uid;
+      allow update: if isAdmin() || (isSignedIn() && resource.data.doctorId == request.auth.uid);
       allow delete: if isAdmin();
     }
 
     match /prescriptions/{prescriptionId} {
       allow get, list: if isAdmin() || isDoctor() || isNurse() || isPharmacist();
       allow create: if isDoctor();
-      allow update: if isAdmin() || isPharmacist() || resource.data.doctorId == request.auth.uid;
+      allow update: if isAdmin() || isPharmacist() || (isSignedIn() && resource.data.doctorId == request.auth.uid);
       allow delete: if isAdmin();
     }
 
@@ -109,7 +104,7 @@ service cloud.firestore {
     match /lab_test_requests/{requestId} {
       allow get, list: if isAdmin() || isDoctor() || isNurse() || isLabTech();
       allow create: if isDoctor() || isNurse();
-      allow update: if isAdmin() || isLabTech() || resource.data.doctorId == request.auth.uid;
+      allow update: if isAdmin() || isLabTech() || (isSignedIn() && resource.data.doctorId == request.auth.uid);
       allow delete: if isAdmin();
     }
 

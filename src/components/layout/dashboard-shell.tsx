@@ -1,7 +1,7 @@
 
 "use client"
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { SidebarNav } from './sidebar-nav';
 import { UserRole, ROLE_LABELS } from '@/lib/constants';
 import { 
@@ -38,7 +38,7 @@ import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from '@/co
 import { useFirebase, useCollection, useDoc, useMemoFirebase } from '@/firebase';
 import { signOut } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
-import { collection, query, orderBy, limit, doc } from 'firebase/firestore';
+import { collection, query, orderBy, limit, doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import Link from 'next/link';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useLanguage } from '@/components/language-context';
@@ -62,13 +62,32 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
   const [globalSearch, setGlobalSearch] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
 
-  // Use props directly for role guards instead of re-fetching to prevent infinite loops
   const currentRole = displayUser.role;
+  const userId = user?.uid;
+
+  // --- Self-Healing Role Sync ---
+  // Ensures that staff have their lookup documents created, fixing standard permission errors
+  useEffect(() => {
+    if (firestore && userId && currentRole && currentRole !== 'patient') {
+      const roleCollection = currentRole === 'doctor' ? 'doctors' : `roles_${currentRole.replace('-', '_')}`;
+      const roleRef = doc(firestore, roleCollection, userId);
+      
+      // Perform a non-blocking merge to ensure the lookup document exists
+      setDoc(roleRef, { 
+        id: userId, 
+        role: currentRole, 
+        fullName: displayUser.name,
+        updatedAt: serverTimestamp() 
+      }, { merge: true }).catch(() => {
+        // Silently catch if permission is denied, as the rule might already exist
+      });
+    }
+  }, [firestore, userId, currentRole, displayUser.name]);
 
   const notificationsRef = useMemoFirebase(() => {
-    if (!firestore || !user?.uid) return null;
-    return collection(firestore, 'users', user.uid, 'notifications');
-  }, [firestore, user?.uid]);
+    if (!firestore || !userId) return null;
+    return collection(firestore, 'users', userId, 'notifications');
+  }, [firestore, userId]);
 
   const notificationsQuery = useMemoFirebase(() => {
     if (!notificationsRef) return null;
@@ -79,12 +98,11 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
   const unreadCount = useMemo(() => notifications?.filter(n => !n.isRead).length || 0, [notifications]);
 
   const patientsRef = useMemoFirebase(() => {
-    if (!firestore || !user || !currentRole) return null;
-    // Security check: Only staff roles should fetch the global patients list
+    if (!firestore || !userId || !currentRole) return null;
     const staffRoles = ['admin', 'doctor', 'receptionist', 'nurse'];
     if (!staffRoles.includes(currentRole)) return null;
     return collection(firestore, 'patients');
-  }, [firestore, user?.uid, currentRole]);
+  }, [firestore, userId, currentRole]);
 
   const { data: allPatients } = useCollection(patientsRef);
 

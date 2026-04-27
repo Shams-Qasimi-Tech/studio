@@ -12,7 +12,6 @@ import {
   CalendarCheck, 
   Bed, 
   UserPlus, 
-  Stethoscope, 
   FlaskConical,
   Clock,
   ClipboardList,
@@ -57,41 +56,43 @@ export default function Dashboard() {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
+  const userId = user?.uid;
+
   const userProfileRef = useMemoFirebase(() => {
-    if (!firestore || !user?.uid) return null;
-    return doc(firestore, 'users', user.uid);
-  }, [firestore, user?.uid]);
+    if (!firestore || !userId) return null;
+    return doc(firestore, 'users', userId);
+  }, [firestore, userId]);
   const { data: userProfile, isLoading: isLoadingProfile } = useDoc(userProfileRef);
 
   const role = userProfile?.role as UserRole | undefined;
 
   const patientsRef = useMemoFirebase(() => {
-    if (!firestore || !user || !role) return null;
+    if (!firestore || !userId || !role) return null;
     const staffRoles = ['admin', 'doctor', 'receptionist', 'nurse'];
     if (!staffRoles.includes(role)) return null;
     return collection(firestore, 'patients');
-  }, [firestore, user?.uid, role]);
+  }, [firestore, userId, role]);
 
   const appointmentsRef = useMemoFirebase(() => {
-    if (!firestore || !user || !role) return null;
+    if (!firestore || !userId || !role) return null;
     const staffRoles = ['admin', 'doctor', 'receptionist', 'nurse'];
     if (!staffRoles.includes(role)) return null;
     return collection(firestore, 'appointments');
-  }, [firestore, user?.uid, role]);
+  }, [firestore, userId, role]);
 
   const labRequestsRef = useMemoFirebase(() => {
-    if (!firestore || !user || !role) return null;
+    if (!firestore || !userId || !role) return null;
     const permittedRoles = ['admin', 'doctor', 'nurse', 'lab-technician'];
     if (!permittedRoles.includes(role)) return null;
     return collection(firestore, 'lab_test_requests');
-  }, [firestore, user?.uid, role]);
+  }, [firestore, userId, role]);
 
   const admissionsRef = useMemoFirebase(() => {
-    if (!firestore || !user || !role) return null;
+    if (!firestore || !userId || !role) return null;
     const staffRoles = ['admin', 'doctor', 'receptionist', 'nurse'];
     if (!staffRoles.includes(role)) return null;
     return collection(firestore, 'admissions');
-  }, [firestore, user?.uid, role]);
+  }, [firestore, userId, role]);
 
   const recentAppointmentsQuery = useMemoFirebase(() => {
     if (!appointmentsRef) return null;
@@ -106,8 +107,8 @@ export default function Dashboard() {
   const displayUser = useMemo(() => ({
     name: userProfile?.fullName || user?.email?.split('@')[0] || "Staff",
     role: role || 'patient',
-    avatar: `https://picsum.photos/seed/${user?.uid || 'staff'}/100/100`
-  }), [userProfile?.fullName, user?.email, user?.uid, role]);
+    avatar: `https://picsum.photos/seed/${userId || 'staff'}/100/100`
+  }), [userProfile?.fullName, user?.email, userId, role]);
 
   const metrics = useMemo(() => {
     if (!mounted) return { pendingLabs: 0, todayAdmissions: 0, discharged: 0, availableBeds: 24 };

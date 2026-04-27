@@ -50,7 +50,7 @@ export default function AuthPage() {
   const [regPassword, setRegPassword] = useState('');
   const [regConfirmPassword, setRegConfirmPassword] = useState('');
   const [fullName, setFullName] = useState('');
-  const [phoneNumber, setPhoneNumber] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState('+93');
   const [gender, setGender] = useState('female');
   const [dobDate, setDobDate] = useState<Date | undefined>(undefined);
   // Default to 'patient' role for self-registration
@@ -115,9 +115,24 @@ export default function AuthPage() {
     }
   };
 
+  const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value;
+    
+    // Ensure it always starts with +93
+    if (!val.startsWith('+93')) {
+      setPhoneNumber('+93');
+      return;
+    }
+
+    // Only allow digits after prefix
+    const suffix = val.slice(3).replace(/\D/g, '');
+    setPhoneNumber('+93' + suffix);
+  };
+
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!regEmail || !regPassword || !regConfirmPassword || !fullName || !phoneNumber || !dobDate) {
+    // Validate that more than just the prefix was entered
+    if (!regEmail || !regPassword || !regConfirmPassword || !fullName || phoneNumber.length <= 3 || !dobDate) {
       setError(t.fillAllFields);
       return;
     }
@@ -300,7 +315,7 @@ export default function AuthPage() {
                           required 
                           className={isRTL ? "pr-10 text-right" : "pl-10"}
                           value={phoneNumber}
-                          onChange={(e) => setPhoneNumber(e.target.value)}
+                          onChange={handlePhoneChange}
                         />
                       </div>
                     </div>

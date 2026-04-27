@@ -19,7 +19,8 @@ import {
   FlaskConical,
   Clock,
   ClipboardList,
-  HeartPulse
+  HeartPulse,
+  LogOut
 } from 'lucide-react';
 import { 
   Card, 
@@ -74,7 +75,6 @@ export default function Dashboard() {
 
   const appointmentsRef = useMemoFirebase(() => {
     if (!firestore || !user || !userProfile) return null;
-    // Staff roles or patient (patients can see their own appointments, but here we query globally or by doctor)
     const staffRoles = ['admin', 'doctor', 'receptionist', 'nurse'];
     if (!staffRoles.includes(userProfile.role)) return null;
     return collection(firestore, 'appointments');
@@ -101,12 +101,24 @@ export default function Dashboard() {
 
   const { data: patients } = useCollection(patientsRef);
   const { data: appointments } = useCollection(recentAppointmentsQuery);
+  const { data: labRequests } = useCollection(labRequestsRef);
+  const { data: admissions } = useCollection(admissionsRef);
   
   const displayUser = useMemo(() => ({
     name: userProfile?.fullName || user?.email?.split('@')[0] || "Staff",
     role: role,
     avatar: `https://picsum.photos/seed/${user?.uid || 'staff'}/100/100`
   }), [userProfile?.fullName, user?.email, user?.uid, role]);
+
+  const metrics = useMemo(() => {
+    const today = new Date().toISOString().split('T')[0];
+    return {
+      pendingLabs: labRequests?.filter(r => r.status === 'Pending').length || 0,
+      todayAdmissions: admissions?.filter(a => a.admissionDate?.startsWith(today)).length || 0,
+      discharged: admissions?.filter(a => a.currentStatus === 'Discharged').length || 0,
+      availableBeds: 24 - (admissions?.filter(a => a.currentStatus === 'Admitted').length || 0)
+    };
+  }, [labRequests, admissions]);
 
   if (isUserLoading || isLoadingProfile) {
     return (
@@ -119,10 +131,16 @@ export default function Dashboard() {
   const renderAdminDashboard = () => (
     <div className="grid gap-6">
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <StatsCard title={t.totalPatients} value={patients?.length || '12,400'} icon={Users} trend={{ value: 12, isUp: true }} />
+        <StatsCard title={t.totalPatients} value={patients?.length || '0'} icon={Users} trend={{ value: 12, isUp: true }} />
         <StatsCard title={t.revenue} value="$45,200" icon={CreditCard} variant="primary" trend={{ value: 8, isUp: true }} />
         <StatsCard title={t.totalDoctors} value="48" icon={Stethoscope} trend={{ value: 2, isUp: true }} />
-        <StatsCard title={t.appointments} value="120" icon={CalendarCheck} trend={{ value: 5, isUp: false }} />
+        <StatsCard title={t.appointments} value={appointments?.length || '0'} icon={CalendarCheck} trend={{ value: 5, isUp: false }} />
+        
+        {/* New Metrics */}
+        <StatsCard title={t.availableBeds} value={metrics.availableBeds} icon={Bed} className="border border-primary/20" />
+        <StatsCard title={t.pendingLabResults} value={metrics.pendingLabs} icon={FlaskConical} />
+        <StatsCard title={t.todayAdmissions} value={metrics.todayAdmissions} icon={UserPlus} variant={metrics.todayAdmissions > 0 ? 'primary' : 'default'} />
+        <StatsCard title={t.dischargedPatients} value={metrics.discharged} icon={LogOut} />
       </div>
       <div className="grid gap-6 lg:grid-cols-7">
         <Card className="lg:col-span-4 border-none shadow-sm">
@@ -167,7 +185,7 @@ export default function Dashboard() {
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <StatsCard title={isRTL ? "نوبت‌های امروز" : "Today's Visits"} value="14" icon={CalendarCheck} variant="primary" />
         <StatsCard title={isRTL ? "کل بیماران من" : "My Patients"} value="842" icon={Users} />
-        <StatsCard title={isRTL ? "گزارش‌های جدید" : "New Reports"} value="6" icon={ClipboardList} />
+        <StatsCard title={isRTL ? "گزارش‌های جدید" : "New Reports"} value={metrics.pendingLabs} icon={ClipboardList} />
         <StatsCard title={isRTL ? "ساعات بالینی" : "Clinical Hours"} value="120" icon={Clock} />
       </div>
       <Card className="border-none shadow-sm">

@@ -77,6 +77,11 @@ export const translations = {
     patient: 'Patient',
     patientWorkspace: 'Patient Workspace',
     medicalRecordSummary: 'Your medical record summary and upcoming hospital visits.',
+    // New Metrics
+    availableBeds: 'Available Beds',
+    pendingLabResults: 'Pending Lab Results',
+    todayAdmissions: 'Today Admissions',
+    dischargedPatients: 'Discharged Patients',
     // Admissions Specific
     patientAdmissions: 'Patient Admissions',
     monitorInpatientStatus: 'Monitor inpatient status and manage bed allocations.',
@@ -351,6 +356,11 @@ export const translations = {
     patient: 'بیمار',
     patientWorkspace: 'فضای کاری بیمار',
     medicalRecordSummary: 'خلاصه پرونده پزشکی و ویزیت‌های آینده شما در بیمارستان.',
+    // New Metrics
+    availableBeds: 'تخت‌های خالی',
+    pendingLabResults: 'نتایج آزمایش معلق',
+    todayAdmissions: 'پذیرش‌های امروز',
+    dischargedPatients: 'بیماران ترخیص شده',
     // Admissions Specific
     patientAdmissions: 'پذیرش بیماران',
     monitorInpatientStatus: 'نظارت بر وضعیت بستری و مدیریت تخصص تخت‌ها.',
@@ -442,7 +452,7 @@ export const translations = {
     requestedBy: 'درخواست توسط',
     syncingAnalyzerData: 'در حال همگام‌سازی داده‌های آنالایزر...',
     noDiagnosticRequestsFound: 'هیچ درخواست تشخیصی مطابق با جستجوی شما یافت نشد.',
-    recordLabResults: 'ثبت نتایج آزمایش',
+    recordLabResults: 'Record Lab Results',
     provideDetailedFindings: 'یافته‌های دقیق را برای آزمایش‌های تشخیصی درخواستی ارائه دهید.',
     clinicalFindings: 'یافته‌ها و مشاهدات بالینی',
     resultsPlaceholder: 'نتایج دقیق آزمایش، یافته‌های غیرطبیعی یا تفاسیر بالینی را وارد کنید...',

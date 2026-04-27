@@ -1,4 +1,3 @@
-
 "use client"
 
 import React from 'react';
@@ -39,11 +38,11 @@ const navItems: NavItem[] = [
   { id: 'patients', href: '/patients', icon: Users, roles: ['admin', 'doctor', 'receptionist', 'nurse'] },
   { id: 'doctors', href: '/doctors', icon: Stethoscope, roles: ['admin', 'receptionist'] },
   { id: 'appointments', href: '/appointments', icon: Calendar, roles: ['admin', 'doctor', 'receptionist'] },
-  { id: 'myAppointments', href: '/appointments', icon: Calendar, roles: ['patient'] },
+  { id: 'myAppointments', href: '/my-appointments', icon: Calendar, roles: ['patient'] },
   { id: 'admissions', href: '/admissions', icon: Bed, roles: ['admin', 'nurse', 'receptionist', 'doctor'] },
-  { id: 'medicalHistory', href: '/patients', icon: FileText, roles: ['patient'] },
+  { id: 'medicalHistory', href: '/my-medical-history', icon: FileText, roles: ['patient'] },
   { id: 'laboratory', href: '/laboratory', icon: Microscope, roles: ['admin', 'lab-technician', 'doctor'] },
-  { id: 'myLabResults', href: '/laboratory', icon: Microscope, roles: ['patient'] },
+  { id: 'myLabResults', href: '/my-lab-results', icon: Microscope, roles: ['patient'] },
   { id: 'billing', href: '/billing', icon: Receipt, roles: ['admin', 'accountant'] },
   { id: 'myBilling', href: '/billing', icon: Receipt, roles: ['patient'] },
   { id: 'staffAdmin', href: '/staff', icon: ShieldCheck, roles: ['admin'] },

@@ -1,7 +1,7 @@
-
 "use client"
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { DashboardShell } from '@/components/layout/dashboard-shell';
 import { 
   Card, 
@@ -55,6 +55,7 @@ export default function LaboratoryPage() {
   const { firestore, user } = useFirebase();
   const { toast } = useToast();
   const { t, language } = useLanguage();
+  const router = useRouter();
   
   const [searchTerm, setSearchTerm] = useState('');
   const [isResultDialogOpen, setIsResultDialogOpen] = useState(false);
@@ -73,7 +74,14 @@ export default function LaboratoryPage() {
 
   const role = userProfile?.role as UserRole | undefined;
 
-  // Authorization Guard: Check if specialized lookup doc exists before querying laboratory data
+  // Redirect patients to their results portal
+  useEffect(() => {
+    if (role === 'patient') {
+      router.push('/my-lab-results');
+    }
+  }, [role, router]);
+
+  // Authorization Guard
   const roleLookupRef = useMemoFirebase(() => {
     if (!firestore || !user?.uid || !role || role === 'patient') return null;
     const roleCol = role === 'doctor' ? 'doctors' : `roles_${role.replace('-', '_')}`;
@@ -165,22 +173,15 @@ export default function LaboratoryPage() {
 
   if (!isAuthorized || !['admin', 'doctor', 'nurse', 'lab-technician'].includes(role as string)) {
     return (
-      <DashboardShell user={{ name: userProfile?.fullName || user?.email?.split('@')[0] || "Staff", role: role || 'patient' }}>
-        <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
-          <ShieldAlert className="h-12 w-12 text-destructive" />
-          <h1 className="text-xl font-bold">{isRTL ? "عدم دسترسی" : "Access Denied"}</h1>
-          <p className="text-muted-foreground text-center max-w-xs">
-            {isRTL 
-              ? "شما اجازه دسترسی به ماژول آزمایشگاه را ندارید یا مجوزهای شما در حال همگام‌سازی است." 
-              : "You do not have permission to access the laboratory module or your permissions are synchronizing."}
-          </p>
-        </div>
-      </DashboardShell>
+      <div className="flex h-screen items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        <p className="ml-2 text-sm text-muted-foreground">{isRTL ? "در حال انتقال..." : "Redirecting to test results..."}</p>
+      </div>
     );
   }
 
   return (
-    <DashboardShell user={{ name: userProfile?.fullName || user?.email?.split('@')[0] || "Staff", role: role }}>
+    <DashboardShell user={{ name: userProfile?.fullName || "Staff", role: role }}>
       <div className="flex flex-col gap-6">
         <div className={cn("flex flex-col gap-2 md:flex-row md:items-center md:justify-between", isRTL ? "md:flex-row-reverse" : "")}>
           <div className={isRTL ? "text-right" : ""}>

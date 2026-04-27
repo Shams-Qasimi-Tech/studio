@@ -1,6 +1,7 @@
 "use client"
 
-import React, { useState } from 'react';
+import React, { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { DashboardShell } from '@/components/layout/dashboard-shell';
 import { 
   Card, 
@@ -58,10 +59,11 @@ import { cn } from '@/lib/utils';
 export default function AppointmentsPage() {
   const { firestore, user } = useFirebase();
   const { t, language } = useLanguage();
-  const [date, setDate] = useState<Date | undefined>(new Date());
-  const [searchTerm, setSearchTerm] = useState('');
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const router = useRouter();
+  const [date, setDate] = React.useState<Date | undefined>(new Date());
+  const [searchTerm, setSearchTerm] = React.useState('');
+  const [isDialogOpen, setIsDialogOpen] = React.useState(false);
+  const [isSubmitting, setIsSubmitting] = React.useState(false);
   const { toast } = useToast();
 
   const isRTL = language === 'fa';
@@ -73,6 +75,13 @@ export default function AppointmentsPage() {
   const { data: userProfile, isLoading: isProfileLoading } = useDoc(userProfileRef);
 
   const role = userProfile?.role as UserRole | undefined;
+
+  // Redirect patients to their private portal
+  useEffect(() => {
+    if (role === 'patient') {
+      router.push('/my-appointments');
+    }
+  }, [role, router]);
 
   // Guard query with staff roles
   const appointmentsRef = useMemoFirebase(() => {
@@ -89,7 +98,7 @@ export default function AppointmentsPage() {
 
   const { data: appointments, isLoading } = useCollection(sortedAppointmentsQuery);
 
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = React.useState({
     patientName: '',
     doctorName: '',
     time: '09:00',
@@ -154,19 +163,13 @@ export default function AppointmentsPage() {
     );
   }
 
+  // Double guard - if not staff and not redirected yet, show Access Denied
   if (!role || !['admin', 'doctor', 'receptionist'].includes(role)) {
     return (
-      <DashboardShell user={{ name: userProfile?.fullName || "Patient", role: role || 'patient' }}>
-        <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
-          <ShieldAlert className="h-12 w-12 text-destructive" />
-          <h1 className="text-xl font-bold">{isRTL ? "عدم دسترسی" : "Access Denied"}</h1>
-          <p className="text-muted-foreground text-center max-w-xs">
-            {isRTL 
-              ? "شما اجازه دسترسی به تقویم نوبت‌ها را ندارید." 
-              : "You do not have permission to access the central appointments calendar."}
-          </p>
-        </div>
-      </DashboardShell>
+      <div className="flex h-screen items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        <p className="ml-2 text-sm text-muted-foreground">{isRTL ? "در حال انتقال به پورتال بیمار..." : "Redirecting to patient portal..."}</p>
+      </div>
     );
   }
 

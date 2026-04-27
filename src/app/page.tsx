@@ -187,8 +187,8 @@ export default function AuthPage() {
       
       const userRef = doc(firestore, 'users', user.uid);
       
-      // Store in dd/MM/yy format as requested
-      const dobFormatted = format(dobDate, 'dd/MM/yy');
+      // Store in dd/MM/yyyy format as requested
+      const dobFormatted = format(dobDate, 'dd/MM/yyyy');
 
       const userData = {
         id: user.uid,
@@ -389,7 +389,7 @@ export default function AuthPage() {
                             )}
                           >
                             <CalendarIcon className={cn("absolute h-4 w-4 text-muted-foreground", isRTL ? "right-3" : "left-3")} />
-                            {dobDate ? format(dobDate, "dd/MM/yy") : (language === 'fa' ? "روز/ماه/سال" : "dd/mm/yy")}
+                            {dobDate ? format(dobDate, "dd/MM/yyyy") : (language === 'fa' ? "روز/ماه/سال" : "dd/mm/yyyy")}
                           </Button>
                         </PopoverTrigger>
                         <PopoverContent className="w-auto p-0" align="start">
@@ -401,6 +401,7 @@ export default function AuthPage() {
                             captionLayout="dropdown-buttons"
                             startMonth={new Date(currentYear - 120, 0)}
                             endMonth={new Date()}
+                            disabled={{ after: new Date() }}
                           />
                         </PopoverContent>
                       </Popover>

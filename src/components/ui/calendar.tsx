@@ -1,3 +1,4 @@
+
 "use client"
 
 import * as React from "react"
@@ -55,7 +56,7 @@ function Calendar({
         hidden: "invisible",
         // Dropdown styling for v9
         dropdowns: "flex justify-center gap-1",
-        dropdown: "relative inline-flex items-center",
+        dropdown: "relative inline-flex items-center appearance-none bg-transparent py-1 px-2 text-sm font-medium focus:bg-accent cursor-pointer",
         dropdown_icon: "ml-1 h-3 w-3 opacity-50",
         dropdown_month: "relative inline-flex items-center",
         dropdown_year: "relative inline-flex items-center",

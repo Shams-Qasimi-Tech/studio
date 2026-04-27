@@ -2,7 +2,7 @@
 "use client"
 
 import React, { useState, useEffect } from 'react';
-import { Activity, Mail, Lock, Loader2, UserCircle, AlertCircle, UserPlus, LogIn, Shield, Phone, Calendar, Users } from 'lucide-react';
+import { Activity, Mail, Lock, Loader2, UserCircle, AlertCircle, UserPlus, LogIn, Shield, Phone, Calendar as CalendarIcon, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -21,6 +21,13 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/components/ui/tabs";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
+import { format } from "date-fns";
 import { useRouter } from 'next/navigation';
 import { useAuth, useFirestore, useUser } from '@/firebase';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
@@ -45,7 +52,7 @@ export default function AuthPage() {
   const [fullName, setFullName] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [gender, setGender] = useState('female');
-  const [dob, setDob] = useState('');
+  const [dobDate, setDobDate] = useState<Date | undefined>(undefined);
   // Default to 'patient' role for self-registration
   const registerRole: UserRole = 'patient';
   
@@ -110,7 +117,7 @@ export default function AuthPage() {
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!regEmail || !regPassword || !regConfirmPassword || !fullName || !phoneNumber || !dob) {
+    if (!regEmail || !regPassword || !regConfirmPassword || !fullName || !phoneNumber || !dobDate) {
       setError(t.fillAllFields);
       return;
     }
@@ -134,6 +141,8 @@ export default function AuthPage() {
       
       const userRef = doc(firestore, 'users', user.uid);
       
+      const dobFormatted = format(dobDate, 'dd/MM/yyyy');
+
       const userData = {
         id: user.uid,
         email: user.email,
@@ -141,7 +150,7 @@ export default function AuthPage() {
         role: registerRole,
         phoneNumber: phoneNumber,
         gender: gender,
-        dateOfBirth: dob,
+        dateOfBirth: dobFormatted,
         isActive: true,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -157,7 +166,7 @@ export default function AuthPage() {
         fullName: fullName,
         phoneNumber: phoneNumber,
         gender: gender,
-        dateOfBirth: dob,
+        dateOfBirth: dobFormatted,
         admissionStatus: "OPD",
         address: "Not Provided",
         emergencyContactName: "Not Provided",
@@ -192,7 +201,7 @@ export default function AuthPage() {
             </TabsTrigger>
             <TabsTrigger value="register" className="text-sm font-semibold">
               <UserPlus className={cn("h-4 w-4", isRTL ? "ml-2" : "mr-2")} />
-              {language === 'fa' ? "ثبت‌نام بیمار" : "Patient Registration"}
+              {language === 'fa' ? "ثبت‌نام بیمار" : "Register as Patient"}
             </TabsTrigger>
           </TabsList>
 
@@ -317,17 +326,30 @@ export default function AuthPage() {
 
                     <div className="space-y-2">
                       <Label htmlFor="reg-dob" className={isRTL ? "w-full text-right block" : ""}>{t.dob}</Label>
-                      <div className="relative">
-                        <Calendar className={cn("absolute top-3 h-4 w-4 text-muted-foreground", isRTL ? "right-3" : "left-3")} />
-                        <Input 
-                          id="reg-dob" 
-                          type="date"
-                          required 
-                          className={isRTL ? "pr-10 text-right" : "pl-10"}
-                          value={dob}
-                          onChange={(e) => setDob(e.target.value)}
-                        />
-                      </div>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <Button
+                            id="reg-dob"
+                            variant={"outline"}
+                            className={cn(
+                              "w-full justify-start text-left font-normal h-10 border-input bg-background",
+                              !dobDate && "text-muted-foreground",
+                              isRTL ? "flex-row-reverse pr-10" : "pl-10"
+                            )}
+                          >
+                            <CalendarIcon className={cn("absolute h-4 w-4 text-muted-foreground", isRTL ? "right-3" : "left-3")} />
+                            {dobDate ? format(dobDate, "dd/MM/yyyy") : (language === 'fa' ? "روز/ماه/سال" : "dd/mm/yyyy")}
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0" align="start">
+                          <Calendar
+                            mode="single"
+                            selected={dobDate}
+                            onSelect={setDobDate}
+                            initialFocus
+                          />
+                        </PopoverContent>
+                      </Popover>
                     </div>
                   </div>
 

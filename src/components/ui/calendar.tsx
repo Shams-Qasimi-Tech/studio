@@ -54,8 +54,8 @@ function Calendar({
           "aria-selected:bg-accent aria-selected:text-accent-foreground",
         hidden: "invisible",
         // Enhanced Dropdown styling for v9
-        dropdowns: "flex items-center gap-1",
-        dropdown: "flex h-8 items-center rounded-md border border-input bg-background px-2 text-xs font-medium focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring cursor-pointer",
+        dropdowns: "flex items-center gap-1 mx-2",
+        dropdown: "flex h-8 items-center rounded-md border border-input bg-background px-1 text-xs font-medium focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring cursor-pointer",
         dropdown_month: "relative",
         dropdown_year: "relative",
         ...classNames,

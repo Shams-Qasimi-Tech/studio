@@ -186,7 +186,7 @@ export default function AuthPage() {
       
       const userRef = doc(firestore, 'users', user.uid);
       
-      // Store in yyyy-MM-dd format as requested
+      // Store in yyyy-MM-dd format as requested for clinical records
       const dobStored = format(dobDate, 'yyyy-MM-dd');
 
       const userData = {

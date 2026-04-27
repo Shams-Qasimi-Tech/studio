@@ -1,3 +1,4 @@
+
 "use client"
 
 import React, { useState, useEffect } from 'react';
@@ -145,14 +146,25 @@ export default function AuthPage() {
 
     // Only allow digits after prefix
     const suffix = val.slice(3).replace(/\D/g, '');
-    setPhoneNumber('+93' + suffix);
+    
+    // Enforce 9 characters limit after prefix (total 12)
+    if (suffix.length <= 9) {
+      setPhoneNumber('+93' + suffix);
+    }
   };
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Validate that more than just the prefix was entered
-    if (!regEmail || !regPassword || !regConfirmPassword || !fullName || phoneNumber.length <= 3 || !dobDate) {
+    
+    // Validation
+    if (!regEmail || !regPassword || !regConfirmPassword || !fullName || !dobDate) {
       setError(t.fillAllFields);
+      return;
+    }
+
+    // Phone length validation (exactly 9 digits after +93 = 12 total)
+    if (phoneNumber.length !== 12) {
+      setError(t.invalidPhoneLength);
       return;
     }
 
@@ -332,6 +344,8 @@ export default function AuthPage() {
                           id="reg-phone" 
                           type="tel"
                           required 
+                          placeholder="7XXXXXXXX"
+                          maxLength={12}
                           className={isRTL ? "pr-10 text-right" : "pl-10"}
                           value={phoneNumber}
                           onChange={handlePhoneChange}
@@ -366,7 +380,7 @@ export default function AuthPage() {
                             id="reg-dob"
                             variant={"outline"}
                             className={cn(
-                              "w-full justify-start text-left font-normal h-10 border-input bg-background",
+                              "w-full justify-start text-left font-normal h-10 border-input bg-background relative",
                               !dobDate && "text-muted-foreground",
                               isRTL ? "flex-row-reverse pr-10" : "pl-10"
                             )}
@@ -448,7 +462,7 @@ export default function AuthPage() {
                           {showRegConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                         </button>
                       </div>
-                      <p className="h-4" /> {/* Spacer for symmetry with the hint above */}
+                      <p className="h-4" />
                     </div>
                   </div>
 

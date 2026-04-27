@@ -272,6 +272,7 @@ export const translations = {
     fillAllFields: 'Please fill in all required fields.',
     confirmPassword: 'Confirm Password',
     passwordsDoNotMatch: 'Passwords do not match.',
+    invalidPhoneLength: 'Phone number must be exactly 9 digits long.',
     dir: 'ltr' as const
   },
   fa: {
@@ -329,7 +330,7 @@ export const translations = {
     cancel: 'لغو',
     patientMedicalFile: 'پرونده پزشکی بیمار',
     id: 'شناسه',
-    dob: 'تاریخ تولد',
+    dob: 'تاریخ تورلد',
     residentialAddress: 'آدرس محل سکونت',
     knownAllergies: 'آلرژی‌های شناخته شده',
     closeRecord: 'بستن پرونده',
@@ -544,6 +545,7 @@ export const translations = {
     fillAllFields: 'لطفاً تمامی فیلدهای مورد نیاز را پر کنید.',
     confirmPassword: 'تأیید رمز عبور',
     passwordsDoNotMatch: 'رمزهای عبور با هم مطابقت ندارند.',
+    invalidPhoneLength: 'شماره تلفن باید دقیقاً ۹ رقم باشد.',
     dir: 'rtl' as const
   }
 };

@@ -1,8 +1,22 @@
-
 "use client"
 
 import React, { useState, useEffect } from 'react';
-import { Activity, Mail, Lock, Loader2, UserCircle, AlertCircle, UserPlus, LogIn, Shield, Phone, Calendar as CalendarIcon, Users } from 'lucide-react';
+import { 
+  Activity, 
+  Mail, 
+  Lock, 
+  Loader2, 
+  UserCircle, 
+  AlertCircle, 
+  UserPlus, 
+  LogIn, 
+  Shield, 
+  Phone, 
+  Calendar as CalendarIcon, 
+  Users,
+  Eye,
+  EyeOff
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -32,7 +46,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth, useFirestore, useUser } from '@/firebase';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
 import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
-import { UserRole, ROLE_LABELS } from '@/lib/constants';
+import { UserRole } from '@/lib/constants';
 import { useLanguage } from '@/components/language-context';
 import { cn } from '@/lib/utils';
 
@@ -53,6 +67,11 @@ export default function AuthPage() {
   const [phoneNumber, setPhoneNumber] = useState('+93');
   const [gender, setGender] = useState('female');
   const [dobDate, setDobDate] = useState<Date | undefined>(undefined);
+  
+  // Visibility State
+  const [showRegPassword, setShowRegPassword] = useState(false);
+  const [showRegConfirmPassword, setShowRegConfirmPassword] = useState(false);
+  
   // Default to 'patient' role for self-registration
   const registerRole: UserRole = 'patient';
   
@@ -384,34 +403,52 @@ export default function AuthPage() {
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-2">
+                    <div className="space-y-1">
                       <Label htmlFor="reg-password" className={isRTL ? "w-full text-right block" : ""}>{language === 'fa' ? "رمز عبور" : "Password"}</Label>
                       <div className="relative">
                         <Lock className={cn("absolute top-3 h-4 w-4 text-muted-foreground", isRTL ? "right-3" : "left-3")} />
                         <Input 
                           id="reg-password" 
-                          type="password" 
+                          type={showRegPassword ? "text" : "password"} 
                           required 
                           className={isRTL ? "pr-10 text-right" : "pl-10"}
                           value={regPassword}
                           onChange={(e) => setRegPassword(e.target.value)}
                         />
+                        <button
+                          type="button"
+                          onClick={() => setShowRegPassword(!showRegPassword)}
+                          className={cn("absolute top-3 text-muted-foreground hover:text-foreground", isRTL ? "left-3" : "right-3")}
+                        >
+                          {showRegPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        </button>
                       </div>
+                      <p className={cn("text-[10px] text-muted-foreground px-1", isRTL ? "text-right" : "")}>
+                        {language === 'fa' ? "حداقل ۶ کاراکتر" : "Minimum 6 characters"}
+                      </p>
                     </div>
 
-                    <div className="space-y-2">
+                    <div className="space-y-1">
                       <Label htmlFor="reg-confirm-password" className={isRTL ? "w-full text-right block" : ""}>{t.confirmPassword}</Label>
                       <div className="relative">
                         <Lock className={cn("absolute top-3 h-4 w-4 text-muted-foreground", isRTL ? "right-3" : "left-3")} />
                         <Input 
                           id="reg-confirm-password" 
-                          type="password" 
+                          type={showRegConfirmPassword ? "text" : "password"} 
                           required 
                           className={isRTL ? "pr-10 text-right" : "pl-10"}
                           value={regConfirmPassword}
                           onChange={(e) => setRegConfirmPassword(e.target.value)}
                         />
+                        <button
+                          type="button"
+                          onClick={() => setShowRegConfirmPassword(!showRegConfirmPassword)}
+                          className={cn("absolute top-3 text-muted-foreground hover:text-foreground", isRTL ? "left-3" : "right-3")}
+                        >
+                          {showRegConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        </button>
                       </div>
+                      <p className="h-4" /> {/* Spacer for symmetry with the hint above */}
                     </div>
                   </div>
 

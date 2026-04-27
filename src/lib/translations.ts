@@ -104,6 +104,7 @@ export const translations = {
     outpatient: 'Outpatient',
     noActiveAdmissionsFound: 'No active admissions found matching your search.',
     processing: 'Processing...',
+    creating: 'Creating...',
     searchByPatientOrWard: 'Search by patient name or ward...',
     allWards: 'All Wards',
     // Appointments Specific
@@ -377,6 +378,7 @@ export const translations = {
     outpatient: 'سرپایی',
     noActiveAdmissionsFound: 'هیچ پذیرش فعالی مطابق با جستجوی شما یافت نشد.',
     processing: 'در حال پردازش...',
+    creating: 'در حال ایجاد...',
     searchByPatientOrWard: 'جستجو بر اساس نام بیمار یا بخش...',
     allWards: 'همه بخش‌ها',
     // Appointments Specific

@@ -467,7 +467,12 @@ export default function AuthPage() {
                   </div>
 
                   <Button type="submit" className="w-full bg-primary py-6 text-lg font-semibold" disabled={loading}>
-                    {loading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : (language === 'fa' ? "ایجاد حساب کاربری" : "Create Account")}
+                    {loading ? (
+                      <>
+                        <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                        {t.creating}
+                      </>
+                    ) : (language === 'fa' ? "ایجاد حساب کاربری" : "Create Account")}
                   </Button>
                 </form>
               </CardContent>

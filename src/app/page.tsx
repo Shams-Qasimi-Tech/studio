@@ -36,7 +36,6 @@ export default function AuthPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
-  const [loginRole, setLoginRole] = useState<UserRole>('doctor');
   const [registerRole, setRegisterRole] = useState<UserRole>('patient');
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState('login');
@@ -67,7 +66,7 @@ export default function AuthPage() {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email || !password || !loginRole) {
+    if (!email || !password) {
       setError(t.fillAllFields);
       return;
     }
@@ -87,17 +86,6 @@ export default function AuthPage() {
         setError(language === 'fa' 
           ? "حساب کاربری یافت شد اما پروفایل ثبت نشده است. لطفاً ثبت‌نام کنید." 
           : "Account found but no clinical profile registered. Please register first.");
-        setLoading(false);
-        return;
-      }
-
-      const profileData = userSnap.data();
-      // Check if selected login role matches registered profile role
-      if (profileData.role !== loginRole) {
-        await signOut(auth);
-        setError(language === 'fa'
-          ? `نقش انتخاب شده با پروفایل شما مطابقت ندارد. شما به عنوان ${t[profileData.role as keyof typeof t] || profileData.role} ثبت شده‌اید.`
-          : `Selected role does not match your profile. You are registered as a ${t[profileData.role as keyof typeof t] || ROLE_LABELS[profileData.role as UserRole]}.`);
         setLoading(false);
         return;
       }
@@ -170,7 +158,7 @@ export default function AuthPage() {
           updatedAt: serverTimestamp(),
         }, { merge: true });
       } else {
-        const roleCollection = `roles_${registerRole.replace('-', '_')}`;
+        const roleCollection = registerRole === 'accountant' ? 'roles_accountant' : `roles_${registerRole.replace('-', '_')}`;
         const roleRef = doc(firestore, roleCollection, user.uid);
         await setDoc(roleRef, userData, { merge: true });
       }
@@ -183,7 +171,6 @@ export default function AuthPage() {
   };
 
   const registrationRoles: UserRole[] = ['doctor', 'accountant', 'patient'];
-  const loginRoles: UserRole[] = ['admin', 'doctor', 'patient', 'accountant'];
 
   if (isUserLoading) {
     return (
@@ -262,28 +249,6 @@ export default function AuthPage() {
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                       />
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="login-role" className={isRTL ? "w-full text-right block" : ""}>{t.clinicalRole}</Label>
-                    <div className="relative">
-                      <Shield className={cn("absolute top-3 h-4 w-4 text-muted-foreground z-10", isRTL ? "right-3" : "left-3")} />
-                      <Select 
-                        value={loginRole} 
-                        onValueChange={(value) => setLoginRole(value as UserRole)}
-                      >
-                        <SelectTrigger className={isRTL ? "pr-10 text-right" : "pl-10"}>
-                          <SelectValue placeholder={t.selectRole} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {loginRoles.map((role) => (
-                            <SelectItem key={role} value={role}>
-                              {t[role as keyof typeof t] || ROLE_LABELS[role]}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
                     </div>
                   </div>
 

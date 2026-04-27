@@ -35,10 +35,10 @@ import {
 } from "@/components/ui/popover";
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { useFirebase, useCollection, useDoc, useMemoFirebase } from '@/firebase';
+import { useFirebase, useCollection, useDoc, useMemoFirebase, setDocumentNonBlocking } from '@/firebase';
 import { signOut } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
-import { collection, query, orderBy, limit, doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, query, orderBy, limit, doc, serverTimestamp } from 'firebase/firestore';
 import Link from 'next/link';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useLanguage } from '@/components/language-context';
@@ -54,6 +54,8 @@ interface DashboardShellProps {
   };
 }
 
+const STAFF_ROLES = ['admin', 'doctor', 'receptionist', 'nurse', 'pharmacist', 'lab-technician', 'accountant'];
+
 export function DashboardShell({ children, user: displayUser }: DashboardShellProps) {
   const { firestore, auth, user } = useFirebase();
   const router = useRouter();
@@ -64,33 +66,37 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
 
   const currentRole = displayUser.role;
   const userId = user?.uid;
+  
+  const isStaffRole = useMemo(() => STAFF_ROLES.includes(currentRole), [currentRole]);
 
   const roleCollection = useMemo(() => {
+    if (!isStaffRole) return null;
     if (currentRole === 'doctor') return 'doctors';
     return `roles_${currentRole.replace('-', '_')}`;
-  }, [currentRole]);
+  }, [currentRole, isStaffRole]);
 
   // --- Self-Healing Role Sync ---
+  // Ensures staff members have their optimized role lookup document
   useEffect(() => {
-    if (firestore && userId && currentRole && currentRole !== 'patient') {
+    if (firestore && userId && isStaffRole && roleCollection) {
       const roleRef = doc(firestore, roleCollection, userId);
-      setDoc(roleRef, { 
+      setDocumentNonBlocking(roleRef, { 
         id: userId, 
         role: currentRole, 
         fullName: displayUser.name,
         updatedAt: serverTimestamp() 
-      }, { merge: true }).catch(() => {});
+      }, { merge: true });
     }
-  }, [firestore, userId, currentRole, displayUser.name, roleCollection]);
+  }, [firestore, userId, currentRole, displayUser.name, roleCollection, isStaffRole]);
 
   // Authorization Guard: Check if lookup doc exists before querying staff data
   const lookupRef = useMemoFirebase(() => {
-    if (!firestore || !userId || !currentRole || currentRole === 'patient') return null;
+    if (!firestore || !userId || !isStaffRole || !roleCollection) return null;
     return doc(firestore, roleCollection, userId);
-  }, [firestore, userId, currentRole, roleCollection]);
+  }, [firestore, userId, isStaffRole, roleCollection]);
   
-  const { data: lookupDoc, isLoading: isLookupLoading } = useDoc(lookupRef);
-  const isAuthorized = currentRole === 'patient' || !!lookupDoc;
+  const { data: lookupDoc } = useDoc(lookupRef);
+  const isAuthorized = !isStaffRole || !!lookupDoc;
 
   const notificationsRef = useMemoFirebase(() => {
     if (!firestore || !userId) return null;
@@ -106,11 +112,11 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
   const unreadCount = useMemo(() => notifications?.filter(n => !n.isRead).length || 0, [notifications]);
 
   const patientsRef = useMemoFirebase(() => {
-    if (!firestore || !userId || !currentRole || !isAuthorized) return null;
-    const staffRoles = ['admin', 'doctor', 'receptionist', 'nurse'];
-    if (!staffRoles.includes(currentRole)) return null;
+    if (!firestore || !userId || !isStaffRole || !isAuthorized) return null;
+    const patientAccessRoles = ['admin', 'doctor', 'receptionist', 'nurse'];
+    if (!patientAccessRoles.includes(currentRole)) return null;
     return collection(firestore, 'patients');
-  }, [firestore, userId, currentRole, isAuthorized]);
+  }, [firestore, userId, currentRole, isAuthorized, isStaffRole]);
 
   const { data: allPatients } = useCollection(patientsRef);
 

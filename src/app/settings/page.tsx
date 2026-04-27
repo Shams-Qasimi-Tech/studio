@@ -1,7 +1,7 @@
 
 "use client"
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { DashboardShell } from '@/components/layout/dashboard-shell';
 import { 
@@ -45,6 +45,8 @@ import { ROLE_LABELS, UserRole } from '@/lib/constants';
 import { useLanguage } from '@/components/language-context';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
+
+const STAFF_ROLES = ['admin', 'doctor', 'receptionist', 'nurse', 'pharmacist', 'lab-technician', 'accountant'];
 
 export default function SettingsPage() {
   const { firestore, user } = useFirebase();
@@ -97,7 +99,7 @@ export default function SettingsPage() {
   };
 
   const handleSaveProfile = () => {
-    if (!userDocRef || !user) return;
+    if (!userDocRef || !user || !firestore) return;
     setIsSaving(true);
 
     const updates = {
@@ -111,8 +113,8 @@ export default function SettingsPage() {
 
     setDocumentNonBlocking(userDocRef, updates, { merge: true });
     
-    // Also update role lookup if needed (simulation)
-    if (formData.role) {
+    // Also update role lookup if needed (only for staff roles)
+    if (formData.role && STAFF_ROLES.includes(formData.role)) {
       const roleCollection = formData.role === 'doctor' ? 'doctors' : `roles_${formData.role.replace('-', '_')}`;
       const roleRef = doc(firestore, roleCollection, user.uid);
       setDocumentNonBlocking(roleRef, { 
@@ -132,11 +134,11 @@ export default function SettingsPage() {
     }, 800);
   };
 
-  const displayUser = {
+  const displayUser = useMemo(() => ({
     name: userProfile?.fullName || user?.email?.split('@')[0] || "Staff User",
-    role: (userProfile?.role as UserRole) || "admin",
+    role: (userProfile?.role as UserRole) || "patient",
     avatar: `https://picsum.photos/seed/${user?.uid}/100/100`
-  };
+  }), [userProfile?.fullName, userProfile?.role, user?.email, user?.uid]);
 
   const isAdmin = userProfile?.role === 'admin';
 

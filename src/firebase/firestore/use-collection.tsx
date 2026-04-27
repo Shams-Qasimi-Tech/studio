@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   Query,
   onSnapshot,
@@ -45,14 +45,16 @@ export interface InternalQuery extends Query<DocumentData> {
 export function useCollection<T = any>(
     memoizedTargetRefOrQuery: ((CollectionReference<DocumentData> | Query<DocumentData>) & {__memo?: boolean})  | null | undefined,
 ): UseCollectionResult<T> {
-  type ResultItemType = WithId<T>;
-  type StateDataType = ResultItemType[] | null;
-
-  const [data, setData] = useState<StateDataType>(null);
+  const [data, setData] = useState<WithId<T>[] | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<FirestoreError | Error | null>(null);
+  
+  // Track current query to avoid stale updates
+  const currentQueryRef = useRef(memoizedTargetRefOrQuery);
 
   useEffect(() => {
+    currentQueryRef.current = memoizedTargetRefOrQuery;
+    
     if (!memoizedTargetRefOrQuery) {
       setData(null);
       setIsLoading(false);
@@ -60,13 +62,17 @@ export function useCollection<T = any>(
       return;
     }
 
+    // Don't set loading immediately if we already have data for this query
+    // (avoids synchronous re-render loops in some edge cases)
     setIsLoading(true);
     setError(null);
 
     const unsubscribe = onSnapshot(
       memoizedTargetRefOrQuery,
       (snapshot: QuerySnapshot<DocumentData>) => {
-        const results: ResultItemType[] = [];
+        if (currentQueryRef.current !== memoizedTargetRefOrQuery) return;
+        
+        const results: WithId<T>[] = [];
         for (const doc of snapshot.docs) {
           results.push({ ...(doc.data() as T), id: doc.id });
         }
@@ -75,6 +81,8 @@ export function useCollection<T = any>(
         setIsLoading(false);
       },
       (error: FirestoreError) => {
+        if (currentQueryRef.current !== memoizedTargetRefOrQuery) return;
+
         // Only promote to contextual error if it's a permission failure
         if (error.code !== 'permission-denied') {
           console.error("Firestore UseCollection Error:", error);

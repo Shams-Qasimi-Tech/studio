@@ -1,7 +1,7 @@
 
 "use client"
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { SidebarNav } from './sidebar-nav';
 import { UserRole, ROLE_LABELS } from '@/lib/constants';
 import { 
@@ -64,15 +64,15 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
 
   // Gated profile check to ensure staff status is recognized by security rules
   const userProfileRef = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
+    if (!firestore || !user?.uid) return null;
     return doc(firestore, 'users', user.uid);
-  }, [firestore, user]);
+  }, [firestore, user?.uid]);
   const { data: userProfile, isLoading: isProfileLoading } = useDoc(userProfileRef);
 
   const notificationsRef = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
+    if (!firestore || !user?.uid) return null;
     return collection(firestore, 'users', user.uid, 'notifications');
-  }, [firestore, user]);
+  }, [firestore, user?.uid]);
 
   const notificationsQuery = useMemoFirebase(() => {
     if (!notificationsRef) return null;
@@ -80,18 +80,22 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
   }, [notificationsRef]);
 
   const { data: notifications } = useCollection(notificationsQuery);
-  const unreadCount = notifications?.filter(n => !n.isRead).length || 0;
+  const unreadCount = useMemo(() => notifications?.filter(n => !n.isRead).length || 0, [notifications]);
 
   const patientsRef = useMemoFirebase(() => {
     if (!firestore || !user || !userProfile) return null;
+    // Security check: Only staff roles should fetch the global patients list
+    const staffRoles = ['admin', 'doctor', 'receptionist', 'nurse'];
+    if (!staffRoles.includes(userProfile.role)) return null;
     return collection(firestore, 'patients');
-  }, [firestore, user, userProfile]);
+  }, [firestore, user?.uid, userProfile?.role]);
 
   const { data: allPatients } = useCollection(patientsRef);
 
-  const searchResults = globalSearch.length >= 2 
-    ? allPatients?.filter(p => p.fullName.toLowerCase().includes(globalSearch.toLowerCase())).slice(0, 5) 
-    : [];
+  const searchResults = useMemo(() => {
+    if (globalSearch.length < 2) return [];
+    return allPatients?.filter(p => p.fullName?.toLowerCase().includes(globalSearch.toLowerCase())).slice(0, 5) || [];
+  }, [globalSearch, allPatients]);
 
   const handleLogout = async () => {
     try {

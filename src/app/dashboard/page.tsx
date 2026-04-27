@@ -1,7 +1,7 @@
 
 "use client"
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { DashboardShell } from '@/components/layout/dashboard-shell';
 import { StatsCard } from '@/components/dashboard/stats-card';
@@ -52,56 +52,47 @@ const revenueData = [
   { name: 'Fri', value: 3490 },
 ];
 
-const patientTrafficData = [
-  { name: '08:00', value: 12 },
-  { name: '10:00', value: 34 },
-  { name: '12:00', value: 45 },
-  { name: '14:00', value: 30 },
-  { name: '16:00', value: 55 },
-  { name: '18:00', value: 20 },
-];
-
-const roomAvailability = [
-  { name: 'General Ward', count: 56, icon: Bed, color: 'text-purple-500' },
-  { name: 'Private Room', count: 45, icon: Home, color: 'text-emerald-500' },
-  { name: 'Semi-private', count: 32, icon: UserPlus, color: 'text-yellow-500' },
-  { name: 'Emergency Room', count: 12, icon: Flame, color: 'text-red-500' },
-];
-
 export default function Dashboard() {
   const { firestore, user, isUserLoading } = useFirebase();
   const { t, language } = useLanguage();
   const isRTL = language === 'fa';
 
   const userProfileRef = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
+    if (!firestore || !user?.uid) return null;
     return doc(firestore, 'users', user.uid);
-  }, [firestore, user]);
+  }, [firestore, user?.uid]);
   const { data: userProfile, isLoading: isLoadingProfile } = useDoc(userProfileRef);
 
   const role = (userProfile?.role as UserRole) || 'nurse';
 
   const patientsRef = useMemoFirebase(() => {
     if (!firestore || !user || !userProfile) return null;
+    const staffRoles = ['admin', 'doctor', 'receptionist', 'nurse'];
+    if (!staffRoles.includes(userProfile.role)) return null;
     return collection(firestore, 'patients');
-  }, [firestore, user, userProfile]);
+  }, [firestore, user?.uid, userProfile?.role]);
 
   const appointmentsRef = useMemoFirebase(() => {
     if (!firestore || !user || !userProfile) return null;
+    // Staff roles or patient (patients can see their own appointments, but here we query globally or by doctor)
+    const staffRoles = ['admin', 'doctor', 'receptionist', 'nurse'];
+    if (!staffRoles.includes(userProfile.role)) return null;
     return collection(firestore, 'appointments');
-  }, [firestore, user, userProfile]);
+  }, [firestore, user?.uid, userProfile?.role]);
 
   const labRequestsRef = useMemoFirebase(() => {
     if (!firestore || !user || !userProfile) return null;
     const permittedRoles = ['admin', 'doctor', 'nurse', 'lab-technician'];
     if (!permittedRoles.includes(userProfile.role)) return null;
     return collection(firestore, 'lab_test_requests');
-  }, [firestore, user, userProfile]);
+  }, [firestore, user?.uid, userProfile?.role]);
 
   const admissionsRef = useMemoFirebase(() => {
     if (!firestore || !user || !userProfile) return null;
+    const staffRoles = ['admin', 'doctor', 'receptionist', 'nurse'];
+    if (!staffRoles.includes(userProfile.role)) return null;
     return collection(firestore, 'admissions');
-  }, [firestore, user, userProfile]);
+  }, [firestore, user?.uid, userProfile?.role]);
 
   const recentAppointmentsQuery = useMemoFirebase(() => {
     if (!appointmentsRef) return null;
@@ -110,14 +101,12 @@ export default function Dashboard() {
 
   const { data: patients } = useCollection(patientsRef);
   const { data: appointments } = useCollection(recentAppointmentsQuery);
-  const { data: labRequests } = useCollection(labRequestsRef ? query(labRequestsRef, where('status', '==', 'Pending'), limit(5)) : null);
-  const { data: activeAdmissions } = useCollection(admissionsRef ? query(admissionsRef, where('currentStatus', '==', 'Admitted'), limit(5)) : null);
-
-  const displayUser = {
+  
+  const displayUser = useMemo(() => ({
     name: userProfile?.fullName || user?.email?.split('@')[0] || "Staff",
     role: role,
     avatar: `https://picsum.photos/seed/${user?.uid || 'staff'}/100/100`
-  };
+  }), [userProfile?.fullName, user?.email, user?.uid, role]);
 
   if (isUserLoading || isLoadingProfile) {
     return (

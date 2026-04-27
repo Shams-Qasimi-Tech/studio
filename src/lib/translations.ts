@@ -270,6 +270,8 @@ export const translations = {
     invalidCredential: 'The credentials provided are invalid.',
     weakPassword: 'The password must be at least 6 characters long.',
     fillAllFields: 'Please fill in all required fields.',
+    confirmPassword: 'Confirm Password',
+    passwordsDoNotMatch: 'Passwords do not match.',
     dir: 'ltr' as const
   },
   fa: {
@@ -540,6 +542,8 @@ export const translations = {
     invalidCredential: 'اطلاعات وارد شده نامعتبر است.',
     weakPassword: 'رمز عبور باید حداقل ۶ کاراکتر باشد.',
     fillAllFields: 'لطفاً تمامی فیلدهای مورد نیاز را پر کنید.',
+    confirmPassword: 'تأیید رمز عبور',
+    passwordsDoNotMatch: 'رمزهای عبور با هم مطابقت ندارند.',
     dir: 'rtl' as const
   }
 };

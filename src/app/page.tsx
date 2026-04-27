@@ -35,6 +35,7 @@ export default function AuthPage() {
   const [loading, setLoading] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [fullName, setFullName] = useState('');
   const [registerRole, setRegisterRole] = useState<UserRole>('patient');
   const [error, setError] = useState<string | null>(null);
@@ -99,8 +100,13 @@ export default function AuthPage() {
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email || !password || !fullName || !registerRole) {
+    if (!email || !password || !confirmPassword || !fullName || !registerRole) {
       setError(t.fillAllFields);
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      setError(t.passwordsDoNotMatch);
       return;
     }
 
@@ -338,6 +344,21 @@ export default function AuthPage() {
                         className={isRTL ? "pr-10 text-right" : "pl-10"}
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="reg-confirm-password" className={isRTL ? "w-full text-right block" : ""}>{t.confirmPassword}</Label>
+                    <div className="relative">
+                      <Lock className={cn("absolute top-3 h-4 w-4 text-muted-foreground", isRTL ? "right-3" : "left-3")} />
+                      <Input 
+                        id="reg-confirm-password" 
+                        type="password" 
+                        required 
+                        className={isRTL ? "pr-10 text-right" : "pl-10"}
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
                       />
                     </div>
                   </div>

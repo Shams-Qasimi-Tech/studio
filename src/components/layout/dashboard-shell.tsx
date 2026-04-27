@@ -62,12 +62,8 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
   const [globalSearch, setGlobalSearch] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
 
-  // Gated profile check to ensure staff status is recognized by security rules
-  const userProfileRef = useMemoFirebase(() => {
-    if (!firestore || !user?.uid) return null;
-    return doc(firestore, 'users', user.uid);
-  }, [firestore, user?.uid]);
-  const { data: userProfile, isLoading: isProfileLoading } = useDoc(userProfileRef);
+  // Use props directly for role guards instead of re-fetching to prevent infinite loops
+  const currentRole = displayUser.role;
 
   const notificationsRef = useMemoFirebase(() => {
     if (!firestore || !user?.uid) return null;
@@ -83,12 +79,12 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
   const unreadCount = useMemo(() => notifications?.filter(n => !n.isRead).length || 0, [notifications]);
 
   const patientsRef = useMemoFirebase(() => {
-    if (!firestore || !user || !userProfile) return null;
+    if (!firestore || !user || !currentRole) return null;
     // Security check: Only staff roles should fetch the global patients list
     const staffRoles = ['admin', 'doctor', 'receptionist', 'nurse'];
-    if (!staffRoles.includes(userProfile.role)) return null;
+    if (!staffRoles.includes(currentRole)) return null;
     return collection(firestore, 'patients');
-  }, [firestore, user?.uid, userProfile?.role]);
+  }, [firestore, user?.uid, currentRole]);
 
   const { data: allPatients } = useCollection(patientsRef);
 
@@ -115,7 +111,7 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
   return (
     <div className={cn("flex min-h-screen bg-background text-foreground", isRTL ? "font-farsi text-right" : "")}>
       <aside className={cn("hidden w-64 border-r bg-card lg:block", isRTL ? "border-l border-r-0" : "")}>
-        <SidebarNav role={userProfile?.role || displayUser.role} />
+        <SidebarNav role={currentRole} />
       </aside>
 
       <div className="flex flex-1 flex-col overflow-hidden">
@@ -131,7 +127,7 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
                 <SheetHeader className="sr-only">
                   <SheetTitle>{isRTL ? 'منوی ناوبری' : 'Navigation Menu'}</SheetTitle>
                 </SheetHeader>
-                <SidebarNav role={userProfile?.role || displayUser.role} />
+                <SidebarNav role={currentRole} />
               </SheetContent>
             </Sheet>
             
@@ -271,11 +267,7 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
         </header>
 
         <main className="flex-1 overflow-y-auto p-4 md:p-8">
-          {isProfileLoading ? (
-            <div className="flex h-full items-center justify-center">
-              <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            </div>
-          ) : children}
+          {children}
         </main>
       </div>
     </div>

@@ -1,20 +1,17 @@
 
 "use client"
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { DashboardShell } from '@/components/layout/dashboard-shell';
 import { StatsCard } from '@/components/dashboard/stats-card';
 import { 
   Users, 
-  Activity, 
   CreditCard, 
   Loader2, 
   CalendarCheck, 
   Bed, 
-  Home, 
   UserPlus, 
-  Flame, 
   Stethoscope, 
   FlaskConical,
   Clock,
@@ -27,23 +24,21 @@ import {
   Card, 
   CardHeader, 
   CardTitle, 
-  CardContent, 
-  CardDescription 
+  CardContent 
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { 
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
+  XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
   AreaChart, Area
 } from 'recharts';
 import { useFirebase, useCollection, useDoc, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy, limit, doc, where } from 'firebase/firestore';
+import { collection, query, orderBy, limit, doc } from 'firebase/firestore';
 import { useLanguage } from '@/components/language-context';
 import { cn } from '@/lib/utils';
 import { UserRole } from '@/lib/constants';
 
-// Sample Data
 const revenueData = [
   { name: 'Sat', value: 4000 },
   { name: 'Sun', value: 3000 },
@@ -58,6 +53,9 @@ export default function Dashboard() {
   const { firestore, user, isUserLoading } = useFirebase();
   const { t, language } = useLanguage();
   const isRTL = language === 'fa';
+  
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
 
   const userProfileRef = useMemoFirebase(() => {
     if (!firestore || !user?.uid) return null;
@@ -67,7 +65,6 @@ export default function Dashboard() {
 
   const role = userProfile?.role as UserRole | undefined;
 
-  // Optimized collection guards to strictly follow firestore.rules
   const patientsRef = useMemoFirebase(() => {
     if (!firestore || !user || !role) return null;
     const staffRoles = ['admin', 'doctor', 'receptionist', 'nurse'];
@@ -113,6 +110,7 @@ export default function Dashboard() {
   }), [userProfile?.fullName, user?.email, user?.uid, role]);
 
   const metrics = useMemo(() => {
+    if (!mounted) return { pendingLabs: 0, todayAdmissions: 0, discharged: 0, availableBeds: 24 };
     const today = new Date().toISOString().split('T')[0];
     return {
       pendingLabs: labRequests?.filter(r => r.status === 'Pending').length || 0,
@@ -120,9 +118,9 @@ export default function Dashboard() {
       discharged: admissions?.filter(a => a.currentStatus === 'Discharged').length || 0,
       availableBeds: 24 - (admissions?.filter(a => a.currentStatus === 'Admitted').length || 0)
     };
-  }, [labRequests, admissions]);
+  }, [labRequests, admissions, mounted]);
 
-  if (isUserLoading || isLoadingProfile) {
+  if (!mounted || isUserLoading || isLoadingProfile) {
     return (
       <div className="flex h-screen items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -130,7 +128,6 @@ export default function Dashboard() {
     );
   }
 
-  // Handle case where user is authenticated but has no role or is restricted
   if (!role) {
     return (
       <DashboardShell user={displayUser}>
@@ -152,10 +149,9 @@ export default function Dashboard() {
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <StatsCard title={t.totalPatients} value={patients?.length || '0'} icon={Users} trend={{ value: 12, isUp: true }} />
         <StatsCard title={t.revenue} value="$45,200" icon={CreditCard} variant="primary" trend={{ value: 8, isUp: true }} />
-        <StatsCard title={t.totalDoctors} value="48" icon={Stethoscope} trend={{ value: 2, isUp: true }} />
+        <StatsCard title={t.availableBeds} value={metrics.availableBeds} icon={Bed} className="border border-primary/20" />
         <StatsCard title={t.appointments} value={appointments?.length || '0'} icon={CalendarCheck} trend={{ value: 5, isUp: false }} />
         
-        <StatsCard title={t.availableBeds} value={metrics.availableBeds} icon={Bed} className="border border-primary/20" />
         <StatsCard title={t.pendingLabResults} value={metrics.pendingLabs} icon={FlaskConical} />
         <StatsCard title={t.todayAdmissions} value={metrics.todayAdmissions} icon={UserPlus} variant={metrics.todayAdmissions > 0 ? 'primary' : 'default'} />
         <StatsCard title={t.dischargedPatients} value={metrics.discharged} icon={LogOut} />

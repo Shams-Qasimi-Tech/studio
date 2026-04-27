@@ -11,9 +11,7 @@ import {
   AlertCircle, 
   UserPlus, 
   LogIn, 
-  Shield, 
   Phone, 
-  Calendar as CalendarIcon, 
   Users,
   Eye,
   EyeOff
@@ -48,12 +46,13 @@ export default function AuthPage() {
   const { t, language } = useLanguage();
   const { user: authUser, isUserLoading } = useUser();
   const [loading, setLoading] = useState(false);
+  const [mounted, setMounted] = useState(false);
   
-  // Login State
+  useEffect(() => setMounted(true), []);
+
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   
-  // Registration State
   const [regEmail, setRegEmail] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regConfirmPassword, setRegConfirmPassword] = useState('');
@@ -61,18 +60,14 @@ export default function AuthPage() {
   const [phoneNumber, setPhoneNumber] = useState('+93');
   const [gender, setGender] = useState('female');
   
-  // DOB Select States
   const [dobDay, setDobDay] = useState('');
   const [dobMonth, setDobMonth] = useState('');
   const [dobYear, setDobYear] = useState('');
   
-  // Visibility State
   const [showRegPassword, setShowRegPassword] = useState(false);
   const [showRegConfirmPassword, setShowRegConfirmPassword] = useState(false);
   
-  // Default to 'patient' role for self-registration
   const registerRole: UserRole = 'patient';
-  
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState('login');
   
@@ -83,7 +78,7 @@ export default function AuthPage() {
   const isRTL = language === 'fa';
 
   useEffect(() => {
-    if (authUser && !loading && !error) {
+    if (authUser && mounted) {
       const checkProfileAndRedirect = async () => {
         try {
           const userRef = doc(firestore, 'users', authUser.uid);
@@ -92,12 +87,12 @@ export default function AuthPage() {
             router.push('/dashboard');
           }
         } catch (e) {
-          // Silently wait
+          // silent error on profile check
         }
       };
       checkProfileAndRedirect();
     }
-  }, [authUser, firestore, router, loading, error]);
+  }, [authUser, firestore, router, mounted]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -134,17 +129,11 @@ export default function AuthPage() {
 
   const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
-    
-    // Ensure it always starts with +93
     if (!val.startsWith('+93')) {
       setPhoneNumber('+93');
       return;
     }
-
-    // Only allow digits after prefix
     const suffix = val.slice(3).replace(/\D/g, '');
-    
-    // Enforce 9 characters limit after prefix (total 12)
     if (suffix.length <= 9) {
       setPhoneNumber('+93' + suffix);
     }
@@ -152,14 +141,11 @@ export default function AuthPage() {
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
-    
-    // Validation
     if (!regEmail || !regPassword || !regConfirmPassword || !fullName || !dobDay || !dobMonth || !dobYear) {
       setError(t.fillAllFields);
       return;
     }
 
-    // Phone length validation (exactly 9 digits after +93 = 12 total)
     if (phoneNumber.length !== 12) {
       setError(t.invalidPhoneLength);
       return;
@@ -175,7 +161,6 @@ export default function AuthPage() {
       return;
     }
 
-    // Construct Date and check for future
     const selectedDate = new Date(parseInt(dobYear), parseInt(dobMonth) - 1, parseInt(dobDay));
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -191,10 +176,7 @@ export default function AuthPage() {
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, regEmail, regPassword);
       const user = userCredential.user;
-      
       const userRef = doc(firestore, 'users', user.uid);
-      
-      // Store in yyyy-mm-dd format as requested
       const dobStored = `${dobYear}-${dobMonth.padStart(2, '0')}-${dobDay.padStart(2, '0')}`;
 
       const userData = {
@@ -210,10 +192,8 @@ export default function AuthPage() {
         updatedAt: serverTimestamp(),
       };
 
-      // Create primary user profile
       await setDoc(userRef, userData, { merge: true });
 
-      // Create patient record
       const roleRef = doc(firestore, 'patients', user.uid);
       await setDoc(roleRef, {
         id: user.uid,
@@ -236,8 +216,16 @@ export default function AuthPage() {
     }
   };
 
+  if (!mounted || isUserLoading) {
+    return (
+      <div className="flex h-screen items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
   const currentYear = new Date().getFullYear();
-  const years = Array.from({ length: currentYear - 1950 + 1 }, (_, i) => (currentYear - i).toString());
+  const years = Array.from({ length: currentYear - 1920 + 1 }, (_, i) => (currentYear - i).toString());
   const months = [
     { value: '1', label: language === 'fa' ? 'ژانویه (1)' : 'January (1)' },
     { value: '2', label: language === 'fa' ? 'فوریه (2)' : 'February (2)' },
@@ -473,9 +461,6 @@ export default function AuthPage() {
                           {showRegPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                         </button>
                       </div>
-                      <p className={cn("text-[10px] text-muted-foreground px-1", isRTL ? "text-right" : "")}>
-                        {language === 'fa' ? "حداقل ۶ کاراکتر" : "Minimum 6 characters"}
-                      </p>
                     </div>
 
                     <div className="space-y-1">
@@ -498,7 +483,6 @@ export default function AuthPage() {
                           {showRegConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                         </button>
                       </div>
-                      <p className="h-4" />
                     </div>
                   </div>
 
@@ -519,4 +503,3 @@ export default function AuthPage() {
     </div>
   );
 }
-

@@ -1,3 +1,4 @@
+
 "use client"
 
 import * as React from "react"
@@ -23,7 +24,7 @@ function Calendar({
         months: "flex flex-col sm:flex-row space-y-4 sm:space-x-4 sm:space-y-0",
         month: "space-y-4",
         month_caption: "flex justify-center pt-1 relative items-center h-9",
-        caption_label: "text-sm font-medium",
+        caption_label: cn("text-sm font-medium", props.captionLayout === "dropdown-buttons" && "hidden"),
         nav: "space-x-1 flex items-center",
         button_previous: cn(
           buttonVariants({ variant: "outline" }),
@@ -55,7 +56,7 @@ function Calendar({
         hidden: "invisible",
         // Enhanced Dropdown styling for v9
         dropdowns: "flex items-center gap-1 mx-2 relative z-20",
-        dropdown: "flex h-8 items-center rounded-md border border-input bg-background px-2 py-1 text-xs font-medium focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring cursor-pointer appearance-none",
+        dropdown: "flex h-8 items-center rounded-md border border-input bg-background px-2 py-1 text-xs font-medium focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring cursor-pointer",
         dropdown_month: "relative inline-flex items-center",
         dropdown_year: "relative inline-flex items-center",
         ...classNames,

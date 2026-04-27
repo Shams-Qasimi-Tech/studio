@@ -46,7 +46,8 @@ export default function AuthPage() {
   const [phoneNumber, setPhoneNumber] = useState('');
   const [gender, setGender] = useState('female');
   const [dob, setDob] = useState('');
-  const [registerRole, setRegisterRole] = useState<UserRole>('patient');
+  // Default to 'patient' role for self-registration as the selector is removed
+  const registerRole: UserRole = 'patient';
   
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState('login');
@@ -109,7 +110,7 @@ export default function AuthPage() {
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!regEmail || !regPassword || !regConfirmPassword || !fullName || !registerRole || !phoneNumber || !dob) {
+    if (!regEmail || !regPassword || !regConfirmPassword || !fullName || !phoneNumber || !dob) {
       setError(t.fillAllFields);
       return;
     }
@@ -187,19 +188,6 @@ export default function AuthPage() {
       setLoading(false);
     }
   };
-
-  const registrationRoles: UserRole[] = ['doctor', 'accountant', 'patient'];
-
-  if (isUserLoading) {
-    return (
-      <div className="flex h-screen items-center justify-center bg-background">
-        <div className="flex flex-col items-center gap-4">
-          <Loader2 className="h-10 w-10 animate-spin text-primary" />
-          <p className="text-sm font-medium text-muted-foreground">SahetMand Portal Initialization...</p>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className={cn("flex min-h-screen items-center justify-center bg-background p-4", isRTL ? "font-farsi" : "")}>
@@ -360,28 +348,6 @@ export default function AuthPage() {
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="reg-role" className={isRTL ? "w-full text-right block" : ""}>{t.clinicalRole}</Label>
-                    <div className="relative">
-                      <Shield className={cn("absolute top-3 h-4 w-4 text-muted-foreground z-10", isRTL ? "right-3" : "left-3")} />
-                      <Select 
-                        value={registerRole} 
-                        onValueChange={(value) => setRegisterRole(value as UserRole)}
-                      >
-                        <SelectTrigger className={isRTL ? "pr-10 text-right" : "pl-10"}>
-                          <SelectValue placeholder={t.selectRole} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {registrationRoles.map((role) => (
-                            <SelectItem key={role} value={role}>
-                              {t[role as keyof typeof t] || ROLE_LABELS[role]}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
                     <Label htmlFor="reg-email" className={isRTL ? "w-full text-right block" : ""}>{language === 'fa' ? "ایمیل" : "Email"}</Label>
                     <div className="relative">
                       <Mail className={cn("absolute top-3 h-4 w-4 text-muted-foreground", isRTL ? "right-3" : "left-3")} />
@@ -440,3 +406,4 @@ export default function AuthPage() {
     </div>
   );
 }
+

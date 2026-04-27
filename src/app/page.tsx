@@ -46,7 +46,7 @@ export default function AuthPage() {
   const [phoneNumber, setPhoneNumber] = useState('');
   const [gender, setGender] = useState('female');
   const [dob, setDob] = useState('');
-  // Default to 'patient' role for self-registration as the selector is removed
+  // Default to 'patient' role for self-registration
   const registerRole: UserRole = 'patient';
   
   const [error, setError] = useState<string | null>(null);
@@ -150,37 +150,21 @@ export default function AuthPage() {
       // Create primary user profile
       await setDoc(userRef, userData, { merge: true });
 
-      // Role-specific initialization
-      if (registerRole === 'doctor') {
-        const roleRef = doc(firestore, 'doctors', user.uid);
-        await setDoc(roleRef, {
-          id: user.uid,
-          userId: user.uid,
-          fullName: fullName,
-          specialization: "General Medicine",
-          contactNumber: phoneNumber,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        }, { merge: true });
-      } else if (registerRole === 'patient') {
-        const roleRef = doc(firestore, 'patients', user.uid);
-        await setDoc(roleRef, {
-          id: user.uid,
-          fullName: fullName,
-          phoneNumber: phoneNumber,
-          gender: gender,
-          dateOfBirth: dob,
-          admissionStatus: "OPD",
-          address: "Not Provided",
-          emergencyContactName: "Not Provided",
-          emergencyContactPhone: "Not Provided",
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        }, { merge: true });
-      } else if (registerRole === 'accountant') {
-        const roleRef = doc(firestore, 'roles_accountant', user.uid);
-        await setDoc(roleRef, userData, { merge: true });
-      }
+      // Create patient record
+      const roleRef = doc(firestore, 'patients', user.uid);
+      await setDoc(roleRef, {
+        id: user.uid,
+        fullName: fullName,
+        phoneNumber: phoneNumber,
+        gender: gender,
+        dateOfBirth: dob,
+        admissionStatus: "OPD",
+        address: "Not Provided",
+        emergencyContactName: "Not Provided",
+        emergencyContactPhone: "Not Provided",
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }, { merge: true });
 
       router.push('/dashboard');
     } catch (err: any) {
@@ -208,7 +192,7 @@ export default function AuthPage() {
             </TabsTrigger>
             <TabsTrigger value="register" className="text-sm font-semibold">
               <UserPlus className={cn("h-4 w-4", isRTL ? "ml-2" : "mr-2")} />
-              {language === 'fa' ? "ثبت‌نام" : "Register"}
+              {language === 'fa' ? "ثبت‌نام بیمار" : "Patient Registration"}
             </TabsTrigger>
           </TabsList>
 
@@ -270,8 +254,8 @@ export default function AuthPage() {
             <Card className="border-none shadow-2xl">
               <div className="h-1 bg-primary w-full" />
               <CardHeader className={isRTL ? "text-right" : ""}>
-                <CardTitle className="text-2xl font-bold">{language === 'fa' ? "ایجاد حساب" : "Create Account"}</CardTitle>
-                <CardDescription>{language === 'fa' ? "ثبت‌نام کاربر جدید" : "Register as a new user"}</CardDescription>
+                <CardTitle className="text-2xl font-bold">{language === 'fa' ? "ثبت‌نام بیمار" : "Register as Patient"}</CardTitle>
+                <CardDescription>{language === 'fa' ? "ایجاد حساب کاربری بیمار جدید" : "Create a new patient account"}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 {error && (
@@ -395,7 +379,7 @@ export default function AuthPage() {
                   </div>
 
                   <Button type="submit" className="w-full bg-primary py-6 text-lg font-semibold" disabled={loading}>
-                    {loading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : (language === 'fa' ? "ثبت‌نام" : "Complete Registration")}
+                    {loading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : (language === 'fa' ? "ثبت‌نام بیمار" : "Register as Patient")}
                   </Button>
                 </form>
               </CardContent>
@@ -406,4 +390,3 @@ export default function AuthPage() {
     </div>
   );
 }
-

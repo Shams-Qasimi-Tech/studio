@@ -27,7 +27,8 @@ import {
   MapPin,
   HeartPulse,
   Calendar,
-  AlertCircle
+  AlertCircle,
+  ShieldAlert
 } from 'lucide-react';
 import { 
   DropdownMenu, 
@@ -56,26 +57,31 @@ import { useToast } from "@/hooks/use-toast";
 import { useFirebase, useCollection, useDoc, useMemoFirebase, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, serverTimestamp, doc } from 'firebase/firestore';
 import { useLanguage } from '@/components/language-context';
+import { UserRole } from '@/lib/constants';
 
 export default function PatientsPage() {
   const { firestore, user } = useFirebase();
   const { toast } = useToast();
   const { t, language } = useLanguage();
   
-  // Fetch profile to avoid premature fetch
+  // Fetch profile to verify staff access
   const userProfileRef = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
+    if (!firestore || !user?.uid) return null;
     return doc(firestore, 'users', user.uid);
-  }, [firestore, user]);
-  const { data: userProfile } = useDoc(userProfileRef);
+  }, [firestore, user?.uid]);
+  const { data: userProfile, isLoading: isLoadingProfile } = useDoc(userProfileRef);
 
-  // Firestore References - Guard with profile
+  const role = userProfile?.role as UserRole | undefined;
+
+  // Firestore References - Guard with staff roles
   const patientsRef = useMemoFirebase(() => {
-    if (!firestore || !user || !userProfile) return null;
+    if (!firestore || !user || !role) return null;
+    const staffRoles = ['admin', 'doctor', 'receptionist', 'nurse'];
+    if (!staffRoles.includes(role)) return null;
     return collection(firestore, 'patients');
-  }, [firestore, user, userProfile]);
+  }, [firestore, user?.uid, role]);
 
-  const { data: patients, isLoading } = useCollection(patientsRef);
+  const { data: patients, isLoading: isLoadingPatients } = useCollection(patientsRef);
   
   // State
   const [searchTerm, setSearchTerm] = useState('');
@@ -215,8 +221,32 @@ export default function PatientsPage() {
 
   const isRTL = language === 'fa';
 
+  if (isLoadingProfile) {
+    return (
+      <div className="flex h-screen items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (!role || !['admin', 'doctor', 'receptionist', 'nurse'].includes(role)) {
+    return (
+      <DashboardShell user={{ name: userProfile?.fullName || user?.email?.split('@')[0] || "Staff", role: role || 'patient' }}>
+        <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
+          <ShieldAlert className="h-12 w-12 text-destructive" />
+          <h1 className="text-xl font-bold">{isRTL ? "عدم دسترسی" : "Access Denied"}</h1>
+          <p className="text-muted-foreground text-center max-w-xs">
+            {isRTL 
+              ? "شما اجازه مشاهده پرونده‌های کلی بیماران را ندارید." 
+              : "You do not have permission to view the global patients registry."}
+          </p>
+        </div>
+      </DashboardShell>
+    );
+  }
+
   return (
-    <DashboardShell user={{ name: userProfile?.fullName || user?.email?.split('@')[0] || "Staff", role: userProfile?.role || "receptionist" }}>
+    <DashboardShell user={{ name: userProfile?.fullName || user?.email?.split('@')[0] || "Staff", role: role }}>
       <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
           <div>
@@ -257,7 +287,7 @@ export default function PatientsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {isLoading ? (
+              {isLoadingPatients ? (
                 <TableRow>
                   <TableCell colSpan={6} className="h-24 text-center">
                     <Loader2 className="h-6 w-6 animate-spin mx-auto text-primary" />
@@ -312,7 +342,6 @@ export default function PatientsPage() {
         </div>
       </div>
 
-      {/* Add Patient Dialog */}
       <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
         <DialogContent className="sm:max-w-[600px]">
           <form onSubmit={handleAddPatient}>
@@ -417,7 +446,6 @@ export default function PatientsPage() {
         </DialogContent>
       </Dialog>
 
-      {/* View Details Dialog */}
       <Dialog open={isViewDialogOpen} onOpenChange={(open) => {
         setIsViewDialogOpen(open);
         if (!open) setSelectedPatient(null);
@@ -509,7 +537,6 @@ export default function PatientsPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Edit Details Dialog */}
       <Dialog open={isEditDialogOpen} onOpenChange={(open) => {
         setIsEditDialogOpen(open);
         if (!open) setSelectedPatient(null);

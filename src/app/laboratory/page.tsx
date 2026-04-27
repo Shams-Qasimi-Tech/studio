@@ -30,7 +30,8 @@ import {
   Beaker,
   CheckCircle2,
   Clock,
-  AlertCircle
+  AlertCircle,
+  ShieldAlert
 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import {
@@ -48,6 +49,7 @@ import { useFirebase, useCollection, useDoc, useMemoFirebase, addDocumentNonBloc
 import { collection, serverTimestamp, query, orderBy, doc } from 'firebase/firestore';
 import { useLanguage } from '@/components/language-context';
 import { cn } from '@/lib/utils';
+import { UserRole } from '@/lib/constants';
 
 export default function LaboratoryPage() {
   const { firestore, user } = useFirebase();
@@ -62,23 +64,30 @@ export default function LaboratoryPage() {
 
   const isRTL = language === 'fa';
 
-  // Fetch profile to avoid premature fetch
+  // Fetch profile to verify role
   const userProfileRef = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
+    if (!firestore || !user?.uid) return null;
     return doc(firestore, 'users', user.uid);
-  }, [firestore, user]);
-  const { data: userProfile } = useDoc(userProfileRef);
+  }, [firestore, user?.uid]);
+  const { data: userProfile, isLoading: isLoadingProfile } = useDoc(userProfileRef);
 
-  // Firestore References - Guard with profile
+  const role = userProfile?.role as UserRole | undefined;
+
+  // Role-based guards for collection references
   const labRequestsRef = useMemoFirebase(() => {
-    if (!firestore || !user || !userProfile) return null;
+    if (!firestore || !user || !role) return null;
+    // Mirroring security rules: isAdmin() || isDoctor() || isNurse() || isLabTech()
+    const authorizedRoles = ['admin', 'doctor', 'nurse', 'lab-technician'];
+    if (!authorizedRoles.includes(role)) return null;
     return collection(firestore, 'lab_test_requests');
-  }, [firestore, user, userProfile]);
+  }, [firestore, user?.uid, role]);
 
   const labResultsRef = useMemoFirebase(() => {
-    if (!firestore || !user || !userProfile) return null;
+    if (!firestore || !user || !role) return null;
+    const authorizedRoles = ['admin', 'doctor', 'nurse', 'lab-technician'];
+    if (!authorizedRoles.includes(role)) return null;
     return collection(firestore, 'lab_results');
-  }, [firestore, user, userProfile]);
+  }, [firestore, user?.uid, role]);
 
   const sortedRequestsQuery = useMemoFirebase(() => {
     if (!labRequestsRef) return null;
@@ -137,8 +146,32 @@ export default function LaboratoryPage() {
   const pendingCount = (requests || []).filter(r => r.status === 'Pending').length;
   const completedCount = (requests || []).filter(r => r.status === 'Completed').length;
 
+  if (isLoadingProfile) {
+    return (
+      <div className="flex h-screen items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (!role || !['admin', 'doctor', 'nurse', 'lab-technician'].includes(role)) {
+    return (
+      <DashboardShell user={{ name: userProfile?.fullName || user?.email?.split('@')[0] || "Staff", role: role || 'patient' }}>
+        <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
+          <ShieldAlert className="h-12 w-12 text-destructive" />
+          <h1 className="text-xl font-bold">{isRTL ? "عدم دسترسی" : "Access Denied"}</h1>
+          <p className="text-muted-foreground text-center max-w-xs">
+            {isRTL 
+              ? "شما اجازه دسترسی به ماژول آزمایشگاه را ندارید." 
+              : "You do not have permission to access the laboratory module."}
+          </p>
+        </div>
+      </DashboardShell>
+    );
+  }
+
   return (
-    <DashboardShell user={{ name: userProfile?.fullName || user?.email?.split('@')[0] || "Staff", role: userProfile?.role || "lab-technician" }}>
+    <DashboardShell user={{ name: userProfile?.fullName || user?.email?.split('@')[0] || "Staff", role: role }}>
       <div className="flex flex-col gap-6">
         <div className={cn("flex flex-col gap-2 md:flex-row md:items-center md:justify-between", isRTL ? "md:flex-row-reverse" : "")}>
           <div className={isRTL ? "text-right" : ""}>
@@ -161,7 +194,6 @@ export default function LaboratoryPage() {
           </div>
         </div>
 
-        {/* Filters and Search */}
         <div className={cn("flex flex-col gap-4 md:flex-row md:items-center", isRTL ? "md:flex-row-reverse" : "")}>
           <div className="relative flex-1">
             <Search className={cn("absolute top-2.5 h-4 w-4 text-muted-foreground", isRTL ? "right-2.5" : "left-2.5")} />
@@ -177,7 +209,6 @@ export default function LaboratoryPage() {
           </Button>
         </div>
 
-        {/* Lab Requests Table */}
         <Card className="border-none shadow-sm overflow-hidden">
           <CardHeader className={cn("bg-primary/5 pb-4", isRTL ? "text-right" : "")}>
             <CardTitle className={cn("text-lg font-headline flex items-center gap-2", isRTL ? "flex-row-reverse" : "")}>
@@ -271,7 +302,6 @@ export default function LaboratoryPage() {
         </Card>
       </div>
 
-      {/* Record Result Dialog */}
       <Dialog open={isResultDialogOpen} onOpenChange={setIsResultDialogOpen}>
         <DialogContent className="sm:max-w-[550px]">
           <form onSubmit={handleSubmitResult}>

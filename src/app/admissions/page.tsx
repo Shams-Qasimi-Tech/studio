@@ -1,3 +1,4 @@
+
 "use client"
 
 import React, { useState } from 'react';
@@ -29,7 +30,8 @@ import {
   Calendar,
   User,
   MapPin,
-  Clock
+  Clock,
+  ShieldAlert
 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import {
@@ -54,6 +56,7 @@ import { useFirebase, useCollection, useDoc, useMemoFirebase, addDocumentNonBloc
 import { collection, serverTimestamp, query, orderBy, doc } from 'firebase/firestore';
 import { useLanguage } from '@/components/language-context';
 import { cn } from '@/lib/utils';
+import { UserRole } from '@/lib/constants';
 
 export default function AdmissionsPage() {
   const { firestore, user } = useFirebase();
@@ -66,23 +69,29 @@ export default function AdmissionsPage() {
 
   const isRTL = language === 'fa';
 
-  // Fetch profile to avoid premature fetch
+  // Fetch profile to verify staff access
   const userProfileRef = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
+    if (!firestore || !user?.uid) return null;
     return doc(firestore, 'users', user.uid);
-  }, [firestore, user]);
-  const { data: userProfile } = useDoc(userProfileRef);
+  }, [firestore, user?.uid]);
+  const { data: userProfile, isLoading: isLoadingProfile } = useDoc(userProfileRef);
 
-  // Firestore References - Guard with profile
+  const role = userProfile?.role as UserRole | undefined;
+
+  // Firestore References - Guard with staff roles
   const admissionsRef = useMemoFirebase(() => {
-    if (!firestore || !user || !userProfile) return null;
+    if (!firestore || !user || !role) return null;
+    const staffRoles = ['admin', 'doctor', 'receptionist', 'nurse'];
+    if (!staffRoles.includes(role)) return null;
     return collection(firestore, 'admissions');
-  }, [firestore, user, userProfile]);
+  }, [firestore, user?.uid, role]);
 
   const patientsRef = useMemoFirebase(() => {
-    if (!firestore || !user || !userProfile) return null;
+    if (!firestore || !user || !role) return null;
+    const staffRoles = ['admin', 'doctor', 'receptionist', 'nurse'];
+    if (!staffRoles.includes(role)) return null;
     return collection(firestore, 'patients');
-  }, [firestore, user, userProfile]);
+  }, [firestore, user?.uid, role]);
 
   const sortedAdmissionsQuery = useMemoFirebase(() => {
     if (!admissionsRef) return null;
@@ -152,8 +161,32 @@ export default function AdmissionsPage() {
     adm.wardNumber?.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
+  if (isLoadingProfile) {
+    return (
+      <div className="flex h-screen items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (!role || !['admin', 'doctor', 'receptionist', 'nurse'].includes(role)) {
+    return (
+      <DashboardShell user={{ name: userProfile?.fullName || user?.email?.split('@')[0] || "Staff", role: role || 'patient' }}>
+        <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
+          <ShieldAlert className="h-12 w-12 text-destructive" />
+          <h1 className="text-xl font-bold">{isRTL ? "عدم دسترسی" : "Access Denied"}</h1>
+          <p className="text-muted-foreground text-center max-w-xs">
+            {isRTL 
+              ? "شما اجازه دسترسی به ماژول پذیرش بیماران را ندارید." 
+              : "You do not have permission to access the admissions module."}
+          </p>
+        </div>
+      </DashboardShell>
+    );
+  }
+
   return (
-    <DashboardShell user={{ name: userProfile?.fullName || user?.email?.split('@')[0] || "Staff", role: userProfile?.role || "nurse" }}>
+    <DashboardShell user={{ name: userProfile?.fullName || user?.email?.split('@')[0] || "Staff", role: role }}>
       <div className="flex flex-col gap-6">
         <div className={cn("flex flex-col gap-2 md:flex-row md:items-center md:justify-between", isRTL ? "md:flex-row-reverse" : "")}>
           <div className={isRTL ? "text-right" : ""}>
@@ -276,7 +309,6 @@ export default function AdmissionsPage() {
           </Dialog>
         </div>
 
-        {/* Filters and Search */}
         <div className={cn("flex flex-col gap-4 md:flex-row md:items-center", isRTL ? "md:flex-row-reverse" : "")}>
           <div className="relative flex-1">
             <Search className={cn("absolute top-2.5 h-4 w-4 text-muted-foreground", isRTL ? "right-2.5" : "left-2.5")} />
@@ -292,7 +324,6 @@ export default function AdmissionsPage() {
           </Button>
         </div>
 
-        {/* Admissions Table */}
         <Card className="border-none shadow-sm overflow-hidden">
           <CardHeader className="bg-primary/5 pb-4">
             <CardTitle className={cn("text-lg font-headline flex items-center gap-2", isRTL ? "flex-row-reverse" : "")}>

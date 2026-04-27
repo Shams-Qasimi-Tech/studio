@@ -67,29 +67,30 @@ export default function Dashboard() {
 
   const role = userProfile?.role as UserRole | undefined;
 
+  // Optimized collection guards to strictly follow firestore.rules
   const patientsRef = useMemoFirebase(() => {
-    if (!firestore || !user || !userProfile || !role) return null;
+    if (!firestore || !user || !role) return null;
     const staffRoles = ['admin', 'doctor', 'receptionist', 'nurse'];
     if (!staffRoles.includes(role)) return null;
     return collection(firestore, 'patients');
   }, [firestore, user?.uid, role]);
 
   const appointmentsRef = useMemoFirebase(() => {
-    if (!firestore || !user || !userProfile || !role) return null;
+    if (!firestore || !user || !role) return null;
     const staffRoles = ['admin', 'doctor', 'receptionist', 'nurse'];
     if (!staffRoles.includes(role)) return null;
     return collection(firestore, 'appointments');
   }, [firestore, user?.uid, role]);
 
   const labRequestsRef = useMemoFirebase(() => {
-    if (!firestore || !user || !userProfile || !role) return null;
+    if (!firestore || !user || !role) return null;
     const permittedRoles = ['admin', 'doctor', 'nurse', 'lab-technician'];
     if (!permittedRoles.includes(role)) return null;
     return collection(firestore, 'lab_test_requests');
   }, [firestore, user?.uid, role]);
 
   const admissionsRef = useMemoFirebase(() => {
-    if (!firestore || !user || !userProfile || !role) return null;
+    if (!firestore || !user || !role) return null;
     const staffRoles = ['admin', 'doctor', 'receptionist', 'nurse'];
     if (!staffRoles.includes(role)) return null;
     return collection(firestore, 'admissions');

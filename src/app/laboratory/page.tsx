@@ -73,21 +73,30 @@ export default function LaboratoryPage() {
 
   const role = userProfile?.role as UserRole | undefined;
 
-  // Role-based guards for collection references
-  const labRequestsRef = useMemoFirebase(() => {
-    if (!firestore || !user || !role) return null;
-    // Mirroring security rules: isAdmin() || isDoctor() || isNurse() || isLabTech()
-    const authorizedRoles = ['admin', 'doctor', 'nurse', 'lab-technician'];
-    if (!authorizedRoles.includes(role)) return null;
-    return collection(firestore, 'lab_test_requests');
+  // Authorization Guard: Check if specialized lookup doc exists before querying laboratory data
+  const roleLookupRef = useMemoFirebase(() => {
+    if (!firestore || !user?.uid || !role || role === 'patient') return null;
+    const roleCol = role === 'doctor' ? 'doctors' : `roles_${role.replace('-', '_')}`;
+    return doc(firestore, roleCol, user.uid);
   }, [firestore, user?.uid, role]);
 
-  const labResultsRef = useMemoFirebase(() => {
-    if (!firestore || !user || !role) return null;
+  const { data: roleLookup, isLoading: isRoleLookupLoading } = useDoc(roleLookupRef);
+  const isAuthorized = role && role !== 'patient' && !!roleLookup;
+
+  // Role-based guards for collection references
+  const labRequestsRef = useMemoFirebase(() => {
+    if (!firestore || !user || !isAuthorized) return null;
     const authorizedRoles = ['admin', 'doctor', 'nurse', 'lab-technician'];
-    if (!authorizedRoles.includes(role)) return null;
+    if (!authorizedRoles.includes(role as string)) return null;
+    return collection(firestore, 'lab_test_requests');
+  }, [firestore, user?.uid, isAuthorized, role]);
+
+  const labResultsRef = useMemoFirebase(() => {
+    if (!firestore || !user || !isAuthorized) return null;
+    const authorizedRoles = ['admin', 'doctor', 'nurse', 'lab-technician'];
+    if (!authorizedRoles.includes(role as string)) return null;
     return collection(firestore, 'lab_results');
-  }, [firestore, user?.uid, role]);
+  }, [firestore, user?.uid, isAuthorized, role]);
 
   const sortedRequestsQuery = useMemoFirebase(() => {
     if (!labRequestsRef) return null;
@@ -146,7 +155,7 @@ export default function LaboratoryPage() {
   const pendingCount = (requests || []).filter(r => r.status === 'Pending').length;
   const completedCount = (requests || []).filter(r => r.status === 'Completed').length;
 
-  if (isLoadingProfile) {
+  if (isLoadingProfile || isRoleLookupLoading) {
     return (
       <div className="flex h-screen items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -154,7 +163,7 @@ export default function LaboratoryPage() {
     );
   }
 
-  if (!role || !['admin', 'doctor', 'nurse', 'lab-technician'].includes(role)) {
+  if (!isAuthorized || !['admin', 'doctor', 'nurse', 'lab-technician'].includes(role as string)) {
     return (
       <DashboardShell user={{ name: userProfile?.fullName || user?.email?.split('@')[0] || "Staff", role: role || 'patient' }}>
         <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
@@ -162,8 +171,8 @@ export default function LaboratoryPage() {
           <h1 className="text-xl font-bold">{isRTL ? "عدم دسترسی" : "Access Denied"}</h1>
           <p className="text-muted-foreground text-center max-w-xs">
             {isRTL 
-              ? "شما اجازه دسترسی به ماژول آزمایشگاه را ندارید." 
-              : "You do not have permission to access the laboratory module."}
+              ? "شما اجازه دسترسی به ماژول آزمایشگاه را ندارید یا مجوزهای شما در حال همگام‌سازی است." 
+              : "You do not have permission to access the laboratory module or your permissions are synchronizing."}
           </p>
         </div>
       </DashboardShell>

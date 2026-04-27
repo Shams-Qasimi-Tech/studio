@@ -66,33 +66,43 @@ export default function Dashboard() {
 
   const role = userProfile?.role as UserRole | undefined;
 
-  const patientsRef = useMemoFirebase(() => {
-    if (!firestore || !userId || !role) return null;
-    const staffRoles = ['admin', 'doctor', 'receptionist', 'nurse'];
-    if (!staffRoles.includes(role)) return null;
-    return collection(firestore, 'patients');
+  // Authorization Guard: Check if specialized lookup doc exists before fetching staff data
+  const roleLookupRef = useMemoFirebase(() => {
+    if (!firestore || !userId || !role || role === 'patient') return null;
+    const roleCol = role === 'doctor' ? 'doctors' : `roles_${role.replace('-', '_')}`;
+    return doc(firestore, roleCol, userId);
   }, [firestore, userId, role]);
+
+  const { data: roleLookup, isLoading: isRoleLookupLoading } = useDoc(roleLookupRef);
+  const isAuthorizedStaff = role && role !== 'patient' && !!roleLookup;
+
+  const patientsRef = useMemoFirebase(() => {
+    if (!firestore || !userId || !isAuthorizedStaff) return null;
+    const staffRoles = ['admin', 'doctor', 'receptionist', 'nurse'];
+    if (!staffRoles.includes(role as string)) return null;
+    return collection(firestore, 'patients');
+  }, [firestore, userId, isAuthorizedStaff, role]);
 
   const appointmentsRef = useMemoFirebase(() => {
-    if (!firestore || !userId || !role) return null;
+    if (!firestore || !userId || !isAuthorizedStaff) return null;
     const staffRoles = ['admin', 'doctor', 'receptionist', 'nurse'];
-    if (!staffRoles.includes(role)) return null;
+    if (!staffRoles.includes(role as string)) return null;
     return collection(firestore, 'appointments');
-  }, [firestore, userId, role]);
+  }, [firestore, userId, isAuthorizedStaff, role]);
 
   const labRequestsRef = useMemoFirebase(() => {
-    if (!firestore || !userId || !role) return null;
+    if (!firestore || !userId || !isAuthorizedStaff) return null;
     const permittedRoles = ['admin', 'doctor', 'nurse', 'lab-technician'];
-    if (!permittedRoles.includes(role)) return null;
+    if (!permittedRoles.includes(role as string)) return null;
     return collection(firestore, 'lab_test_requests');
-  }, [firestore, userId, role]);
+  }, [firestore, userId, isAuthorizedStaff, role]);
 
   const admissionsRef = useMemoFirebase(() => {
-    if (!firestore || !userId || !role) return null;
+    if (!firestore || !userId || !isAuthorizedStaff) return null;
     const staffRoles = ['admin', 'doctor', 'receptionist', 'nurse'];
-    if (!staffRoles.includes(role)) return null;
+    if (!staffRoles.includes(role as string)) return null;
     return collection(firestore, 'admissions');
-  }, [firestore, userId, role]);
+  }, [firestore, userId, isAuthorizedStaff, role]);
 
   const recentAppointmentsQuery = useMemoFirebase(() => {
     if (!appointmentsRef) return null;
@@ -121,7 +131,7 @@ export default function Dashboard() {
     };
   }, [labRequests, admissions, mounted]);
 
-  if (!mounted || isUserLoading || isLoadingProfile) {
+  if (!mounted || isUserLoading || isLoadingProfile || (role && role !== 'patient' && isRoleLookupLoading)) {
     return (
       <div className="flex h-screen items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />

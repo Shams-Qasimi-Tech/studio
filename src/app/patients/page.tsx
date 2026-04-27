@@ -73,13 +73,23 @@ export default function PatientsPage() {
 
   const role = userProfile?.role as UserRole | undefined;
 
-  // Firestore References - Guard with staff roles
-  const patientsRef = useMemoFirebase(() => {
-    if (!firestore || !user || !role) return null;
-    const staffRoles = ['admin', 'doctor', 'receptionist', 'nurse'];
-    if (!staffRoles.includes(role)) return null;
-    return collection(firestore, 'patients');
+  // Authorization Guard: Check if specialized lookup doc exists before querying laboratory data
+  const roleLookupRef = useMemoFirebase(() => {
+    if (!firestore || !user?.uid || !role || role === 'patient') return null;
+    const roleCol = role === 'doctor' ? 'doctors' : `roles_${role.replace('-', '_')}`;
+    return doc(firestore, roleCol, user.uid);
   }, [firestore, user?.uid, role]);
+
+  const { data: roleLookup, isLoading: isRoleLookupLoading } = useDoc(roleLookupRef);
+  const isAuthorized = role && role !== 'patient' && !!roleLookup;
+
+  // Firestore References - Guard with staff roles and authorization verification
+  const patientsRef = useMemoFirebase(() => {
+    if (!firestore || !user || !isAuthorized) return null;
+    const staffRoles = ['admin', 'doctor', 'receptionist', 'nurse'];
+    if (!staffRoles.includes(role as string)) return null;
+    return collection(firestore, 'patients');
+  }, [firestore, user?.uid, isAuthorized, role]);
 
   const { data: patients, isLoading: isLoadingPatients } = useCollection(patientsRef);
   
@@ -221,7 +231,7 @@ export default function PatientsPage() {
 
   const isRTL = language === 'fa';
 
-  if (isLoadingProfile) {
+  if (isLoadingProfile || isRoleLookupLoading) {
     return (
       <div className="flex h-screen items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -229,7 +239,7 @@ export default function PatientsPage() {
     );
   }
 
-  if (!role || !['admin', 'doctor', 'receptionist', 'nurse'].includes(role)) {
+  if (!isAuthorized || !['admin', 'doctor', 'receptionist', 'nurse'].includes(role as string)) {
     return (
       <DashboardShell user={{ name: userProfile?.fullName || user?.email?.split('@')[0] || "Staff", role: role || 'patient' }}>
         <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
@@ -237,8 +247,8 @@ export default function PatientsPage() {
           <h1 className="text-xl font-bold">{isRTL ? "عدم دسترسی" : "Access Denied"}</h1>
           <p className="text-muted-foreground text-center max-w-xs">
             {isRTL 
-              ? "شما اجازه مشاهده پرونده‌های کلی بیماران را ندارید." 
-              : "You do not have permission to view the global patients registry."}
+              ? "شما اجازه مشاهده پرونده‌های کلی بیماران را ندارید یا مجوزهای شما در حال تایید است." 
+              : "You do not have permission to view the global patients registry or your permissions are being verified."}
           </p>
         </div>
       </DashboardShell>

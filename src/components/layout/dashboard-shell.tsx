@@ -65,24 +65,32 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
   const currentRole = displayUser.role;
   const userId = user?.uid;
 
+  const roleCollection = useMemo(() => {
+    if (currentRole === 'doctor') return 'doctors';
+    return `roles_${currentRole.replace('-', '_')}`;
+  }, [currentRole]);
+
   // --- Self-Healing Role Sync ---
-  // Ensures that staff have their lookup documents created, fixing standard permission errors
   useEffect(() => {
     if (firestore && userId && currentRole && currentRole !== 'patient') {
-      const roleCollection = currentRole === 'doctor' ? 'doctors' : `roles_${currentRole.replace('-', '_')}`;
       const roleRef = doc(firestore, roleCollection, userId);
-      
-      // Perform a non-blocking merge to ensure the lookup document exists
       setDoc(roleRef, { 
         id: userId, 
         role: currentRole, 
         fullName: displayUser.name,
         updatedAt: serverTimestamp() 
-      }, { merge: true }).catch(() => {
-        // Silently catch if permission is denied, as the rule might already exist
-      });
+      }, { merge: true }).catch(() => {});
     }
-  }, [firestore, userId, currentRole, displayUser.name]);
+  }, [firestore, userId, currentRole, displayUser.name, roleCollection]);
+
+  // Authorization Guard: Check if lookup doc exists before querying staff data
+  const lookupRef = useMemoFirebase(() => {
+    if (!firestore || !userId || !currentRole || currentRole === 'patient') return null;
+    return doc(firestore, roleCollection, userId);
+  }, [firestore, userId, currentRole, roleCollection]);
+  
+  const { data: lookupDoc, isLoading: isLookupLoading } = useDoc(lookupRef);
+  const isAuthorized = currentRole === 'patient' || !!lookupDoc;
 
   const notificationsRef = useMemoFirebase(() => {
     if (!firestore || !userId) return null;
@@ -98,11 +106,11 @@ export function DashboardShell({ children, user: displayUser }: DashboardShellPr
   const unreadCount = useMemo(() => notifications?.filter(n => !n.isRead).length || 0, [notifications]);
 
   const patientsRef = useMemoFirebase(() => {
-    if (!firestore || !userId || !currentRole) return null;
+    if (!firestore || !userId || !currentRole || !isAuthorized) return null;
     const staffRoles = ['admin', 'doctor', 'receptionist', 'nurse'];
     if (!staffRoles.includes(currentRole)) return null;
     return collection(firestore, 'patients');
-  }, [firestore, userId, currentRole]);
+  }, [firestore, userId, currentRole, isAuthorized]);
 
   const { data: allPatients } = useCollection(patientsRef);
 

@@ -11,14 +11,12 @@ import {
 } from '@/components/ui/card';
 import { 
   Loader2, 
-  FileText,
   ClipboardList,
   Calendar,
-  User,
   Stethoscope,
-  ChevronRight
 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Label } from '@/components/ui/label';
 import { useFirebase, useCollection, useDoc, useMemoFirebase } from '@/firebase';
 import { collection, query, where, doc } from 'firebase/firestore';
 import { useLanguage } from '@/components/language-context';

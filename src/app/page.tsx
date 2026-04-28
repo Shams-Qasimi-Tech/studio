@@ -93,7 +93,8 @@ export default function AuthPage() {
   const isRTL = language === 'fa';
 
   useEffect(() => {
-    if (authUser && mounted) {
+    // Only handle auto-redirect if we aren't showing a success message from registration
+    if (authUser && mounted && !success) {
       const checkProfileAndRedirect = async () => {
         try {
           const userRef = doc(firestore, 'users', authUser.uid);
@@ -113,7 +114,7 @@ export default function AuthPage() {
       };
       checkProfileAndRedirect();
     }
-  }, [authUser, firestore, router, mounted, t.doctorPendingApproval, auth]);
+  }, [authUser, firestore, router, mounted, t.doctorPendingApproval, auth, success]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -138,7 +139,6 @@ export default function AuthPage() {
         setError(language === 'fa' 
           ? "حساب کاربری یافت شد اما پروفایل ثبت نشده است. لطفاً ثبت‌نام کنید." 
           : "Account found but no clinical profile registered. Please register first.");
-        setLoading(false);
         return;
       }
 
@@ -146,17 +146,17 @@ export default function AuthPage() {
       if (data.role === 'doctor' && data.isApproved === false) {
         await signOut(auth);
         setError(t.doctorPendingApproval);
-        setLoading(false);
         return;
       }
 
       router.push('/dashboard');
     } catch (err: any) {
-      if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found') {
+      if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found' || err.code === 'auth/invalid-email') {
         setError(t.invalidCredentials);
       } else {
         setError(err.message || "Login failed.");
       }
+    } finally {
       setLoading(false);
     }
   };
@@ -215,11 +215,13 @@ export default function AuthPage() {
     setSuccess(null);
 
     try {
+      // 1. Auth Creation
       const userCredential = await createUserWithEmailAndPassword(auth, regEmail, regPassword);
       const user = userCredential.user;
-      const userRef = doc(firestore, 'users', user.uid);
+      
       const dobStored = `${dobYear}-${dobMonth.padStart(2, '0')}-${dobDay.padStart(2, '0')}`;
 
+      // 2. Profile data construction
       const userData: any = {
         id: user.uid,
         email: user.email,
@@ -242,8 +244,11 @@ export default function AuthPage() {
         userData.qualification = qualification;
       }
 
+      // 3. Write to Firestore
+      const userRef = doc(firestore, 'users', user.uid);
       await setDoc(userRef, userData, { merge: true });
 
+      // 4. Role-specific additional records
       if (regType === 'patient') {
         const roleRef = doc(firestore, 'patients', user.uid);
         await setDoc(roleRef, {
@@ -259,16 +264,15 @@ export default function AuthPage() {
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         }, { merge: true });
+        
         router.push('/dashboard');
       } else {
-        // Doctor waiting for approval
+        // DOCTOR SUCCESS PATH
         setSuccess(language === 'fa' 
           ? "درخواست شما ثبت شد و در انتظار تأیید مدیریت است." 
           : "Your doctor account has been submitted and is pending admin approval.");
         
-        await signOut(auth);
-        
-        // Clear form
+        // Clear form inputs
         setRegEmail('');
         setRegPassword('');
         setRegConfirmPassword('');
@@ -282,14 +286,17 @@ export default function AuthPage() {
         setDobMonth('');
         setDobYear('');
 
-        // Delay then switch tab
+        // Sign out immediately so they have to wait for approval
+        await signOut(auth);
+
+        // Switch to login tab after 2 seconds
         setTimeout(() => {
           setActiveTab('login');
-          setLoading(false);
           setSuccess(null);
-        }, 3000);
+        }, 2000);
       }
     } catch (err: any) {
+      console.error("Registration Error:", err);
       if (err.code === 'auth/email-already-in-use') {
         setError(t.emailAlreadyInUse);
       } else if (err.code === 'auth/invalid-email') {
@@ -299,6 +306,8 @@ export default function AuthPage() {
       } else {
         setError(err.message || "Registration failed.");
       }
+    } finally {
+      // THIS ENSURES BUTTON STOPS SHOWING "CREATING..."
       setLoading(false);
     }
   };

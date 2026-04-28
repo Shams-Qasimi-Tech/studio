@@ -14,7 +14,11 @@ import {
   Phone, 
   Users,
   Eye,
-  EyeOff
+  EyeOff,
+  Stethoscope,
+  Briefcase,
+  Award,
+  FileBadge
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -34,11 +38,12 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/components/ui/tabs";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useRouter } from 'next/navigation';
 import { useAuth, useFirestore, useUser } from '@/firebase';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
 import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
-import { UserRole } from '@/lib/constants';
+import { UserRole, DOCTOR_SPECIALIZATIONS } from '@/lib/constants';
 import { useLanguage } from '@/components/language-context';
 import { cn } from '@/lib/utils';
 
@@ -59,15 +64,21 @@ export default function AuthPage() {
   const [fullName, setFullName] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('+93');
   const [gender, setGender] = useState('female');
+  const [regType, setRegType] = useState<'patient' | 'doctor'>('patient');
   
   const [dobDay, setDobDay] = useState('');
   const [dobMonth, setDobMonth] = useState('');
   const [dobYear, setDobYear] = useState('');
+
+  // Doctor extra fields
+  const [specialty, setSpecialty] = useState('');
+  const [licenseNumber, setLicenseNumber] = useState('');
+  const [experience, setExperience] = useState('');
+  const [qualification, setQualification] = useState('');
   
   const [showRegPassword, setShowRegPassword] = useState(false);
   const [showRegConfirmPassword, setShowRegConfirmPassword] = useState(false);
   
-  const registerRole: UserRole = 'patient';
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState('login');
   
@@ -84,15 +95,21 @@ export default function AuthPage() {
           const userRef = doc(firestore, 'users', authUser.uid);
           const userSnap = await getDoc(userRef);
           if (userSnap.exists()) {
+            const data = userSnap.data();
+            if (data.role === 'doctor' && data.isApproved === false) {
+              setError(t.doctorPendingApproval);
+              await signOut(auth);
+              return;
+            }
             router.push('/dashboard');
           }
         } catch (e) {
-          // silent error on profile check
+          // silent error
         }
       };
       checkProfileAndRedirect();
     }
-  }, [authUser, firestore, router, mounted]);
+  }, [authUser, firestore, router, mounted, t.doctorPendingApproval, auth]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -120,6 +137,14 @@ export default function AuthPage() {
         return;
       }
 
+      const data = userSnap.data();
+      if (data.role === 'doctor' && data.isApproved === false) {
+        await signOut(auth);
+        setError(t.doctorPendingApproval);
+        setLoading(false);
+        return;
+      }
+
       router.push('/dashboard');
     } catch (err: any) {
       setError(t.invalidCredentials);
@@ -141,7 +166,13 @@ export default function AuthPage() {
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!regEmail || !regPassword || !regConfirmPassword || !fullName || !dobDay || !dobMonth || !dobYear) {
+    
+    const requiredFields = [regEmail, regPassword, regConfirmPassword, fullName, dobDay, dobMonth, dobYear];
+    if (regType === 'doctor') {
+      requiredFields.push(specialty, licenseNumber, experience, qualification);
+    }
+
+    if (requiredFields.some(f => !f)) {
       setError(t.fillAllFields);
       return;
     }
@@ -179,50 +210,58 @@ export default function AuthPage() {
       const userRef = doc(firestore, 'users', user.uid);
       const dobStored = `${dobYear}-${dobMonth.padStart(2, '0')}-${dobDay.padStart(2, '0')}`;
 
-      const userData = {
+      const userData: any = {
         id: user.uid,
         email: user.email,
         fullName: fullName,
-        role: registerRole,
+        role: regType,
         phoneNumber: phoneNumber,
         gender: gender,
         dateOfBirth: dobStored,
-        isActive: true,
+        isActive: regType === 'patient',
+        isApproved: regType === 'patient',
+        status: regType === 'patient' ? 'active' : 'pending',
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       };
 
+      if (regType === 'doctor') {
+        userData.specialization = specialty;
+        userData.licenseNumber = licenseNumber;
+        userData.experienceYears = parseInt(experience);
+        userData.qualification = qualification;
+      }
+
       await setDoc(userRef, userData, { merge: true });
 
-      const roleRef = doc(firestore, 'patients', user.uid);
-      await setDoc(roleRef, {
-        id: user.uid,
-        fullName: fullName,
-        phoneNumber: phoneNumber,
-        gender: gender,
-        dateOfBirth: dobStored,
-        admissionStatus: "OPD",
-        address: "Not Provided",
-        emergencyContactName: "Not Provided",
-        emergencyContactPhone: "Not Provided",
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      }, { merge: true });
-
-      router.push('/dashboard');
+      if (regType === 'patient') {
+        const roleRef = doc(firestore, 'patients', user.uid);
+        await setDoc(roleRef, {
+          id: user.uid,
+          fullName: fullName,
+          phoneNumber: phoneNumber,
+          gender: gender,
+          dateOfBirth: dobStored,
+          admissionStatus: "OPD",
+          address: "Not Provided",
+          emergencyContactName: "Not Provided",
+          emergencyContactPhone: "Not Provided",
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        }, { merge: true });
+        router.push('/dashboard');
+      } else {
+        // Doctor waiting for approval
+        setError(t.doctorPendingApproval);
+        await signOut(auth);
+        setLoading(false);
+        setActiveTab('login');
+      }
     } catch (err: any) {
       setError(err.message || "Registration failed.");
       setLoading(false);
     }
   };
-
-  if (!mounted || isUserLoading) {
-    return (
-      <div className="flex h-screen items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    );
-  }
 
   const currentYear = new Date().getFullYear();
   const years = Array.from({ length: currentYear - 1920 + 1 }, (_, i) => (currentYear - i).toString());
@@ -241,6 +280,14 @@ export default function AuthPage() {
     { value: '12', label: language === 'fa' ? 'دسامبر (12)' : 'December (12)' },
   ];
   const days = Array.from({ length: 31 }, (_, i) => (i + 1).toString());
+
+  if (!mounted || isUserLoading) {
+    return (
+      <div className="flex h-screen items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   return (
     <div className={cn("flex min-h-screen items-center justify-center bg-background p-4", isRTL ? "font-farsi" : "")}>
@@ -261,7 +308,7 @@ export default function AuthPage() {
             </TabsTrigger>
             <TabsTrigger value="register" className="text-sm font-semibold">
               <UserPlus className={cn("h-4 w-4", isRTL ? "ml-2" : "mr-2")} />
-              {language === 'fa' ? "ثبت‌نام بیمار" : "Register as Patient"}
+              {language === 'fa' ? "ثبت‌نام" : "Register"}
             </TabsTrigger>
           </TabsList>
 
@@ -274,7 +321,7 @@ export default function AuthPage() {
               </CardHeader>
               <CardContent className="space-y-4">
                 {error && (
-                  <Alert variant="destructive">
+                  <Alert variant={error === t.doctorPendingApproval ? "default" : "destructive"}>
                     <AlertCircle className="h-4 w-4" />
                     <AlertDescription className="text-xs">{error}</AlertDescription>
                   </Alert>
@@ -323,8 +370,19 @@ export default function AuthPage() {
             <Card className="border-none shadow-2xl">
               <div className="h-1 bg-primary w-full" />
               <CardHeader className={isRTL ? "text-right" : ""}>
-                <CardTitle className="text-2xl font-bold">{language === 'fa' ? "ثبت‌نام بیمار" : "Register as Patient"}</CardTitle>
-                <CardDescription>{language === 'fa' ? "ایجاد حساب کاربری بیمار جدید" : "Create a new patient account"}</CardDescription>
+                <CardTitle className="text-2xl font-bold">{t.createMedicalRecord}</CardTitle>
+                <div className="mt-4">
+                  <RadioGroup value={regType} onValueChange={(v: any) => setRegType(v)} className={cn("flex gap-4", isRTL ? "flex-row-reverse" : "")}>
+                    <div className="flex items-center space-x-2">
+                      <RadioGroupItem value="patient" id="r1" />
+                      <Label htmlFor="r1">{t.patient}</Label>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <RadioGroupItem value="doctor" id="r2" />
+                      <Label htmlFor="r2">{t.doctor}</Label>
+                    </div>
+                  </RadioGroup>
+                </div>
               </CardHeader>
               <CardContent className="space-y-4">
                 {error && (
@@ -424,6 +482,75 @@ export default function AuthPage() {
                       </div>
                     </div>
                   </div>
+
+                  {regType === 'doctor' && (
+                    <div className="space-y-4 pt-2 border-t">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="specialty" className={isRTL ? "w-full text-right block" : ""}>{t.specialty}</Label>
+                          <div className="relative">
+                            <Stethoscope className={cn("absolute top-3 h-4 w-4 text-muted-foreground z-10", isRTL ? "right-3" : "left-3")} />
+                            <Select value={specialty} onValueChange={setSpecialty}>
+                              <SelectTrigger className={isRTL ? "pr-10 text-right" : "pl-10"}>
+                                <SelectValue placeholder={t.selectSpecialty} />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {DOCTOR_SPECIALIZATIONS.map(spec => (
+                                  <SelectItem key={spec} value={spec}>{spec}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label htmlFor="license" className={isRTL ? "w-full text-right block" : ""}>{t.licenseNumber}</Label>
+                          <div className="relative">
+                            <FileBadge className={cn("absolute top-3 h-4 w-4 text-muted-foreground", isRTL ? "right-3" : "left-3")} />
+                            <Input 
+                              id="license" 
+                              required 
+                              className={isRTL ? "pr-10 text-right" : "pl-10"}
+                              value={licenseNumber}
+                              onChange={(e) => setLicenseNumber(e.target.value)}
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="exp" className={isRTL ? "w-full text-right block" : ""}>{t.experienceYears}</Label>
+                          <div className="relative">
+                            <Briefcase className={cn("absolute top-3 h-4 w-4 text-muted-foreground", isRTL ? "right-3" : "left-3")} />
+                            <Input 
+                              id="exp" 
+                              type="number"
+                              required 
+                              className={isRTL ? "pr-10 text-right" : "pl-10"}
+                              value={experience}
+                              onChange={(e) => setExperience(e.target.value)}
+                            />
+                          </div>
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label htmlFor="qual" className={isRTL ? "w-full text-right block" : ""}>{t.qualification}</Label>
+                          <div className="relative">
+                            <Award className={cn("absolute top-3 h-4 w-4 text-muted-foreground", isRTL ? "right-3" : "left-3")} />
+                            <Input 
+                              id="qual" 
+                              required 
+                              placeholder="MD, PhD, MBBS"
+                              className={isRTL ? "pr-10 text-right" : "pl-10"}
+                              value={qualification}
+                              onChange={(e) => setQualification(e.target.value)}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
 
                   <div className="space-y-2">
                     <Label htmlFor="reg-email" className={isRTL ? "w-full text-right block" : ""}>{language === 'fa' ? "ایمیل" : "Email"}</Label>

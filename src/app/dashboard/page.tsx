@@ -23,7 +23,10 @@ import {
   ChevronRight,
   Download,
   AlertCircle,
-  Receipt
+  Receipt,
+  CheckCircle2,
+  XCircle,
+  Stethoscope
 } from 'lucide-react';
 import { 
   Card, 
@@ -39,11 +42,12 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
   AreaChart, Area
 } from 'recharts';
-import { useFirebase, useCollection, useDoc, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy, limit, doc, where } from 'firebase/firestore';
+import { useFirebase, useCollection, useDoc, useMemoFirebase, updateDocumentNonBlocking, setDocumentNonBlocking } from '@/firebase';
+import { collection, query, orderBy, limit, doc, where, serverTimestamp } from 'firebase/firestore';
 import { useLanguage } from '@/components/language-context';
 import { cn } from '@/lib/utils';
 import { UserRole } from '@/lib/constants';
+import { useToast } from '@/hooks/use-toast';
 
 const revenueData = [
   { name: 'Sat', value: 4000 },
@@ -58,6 +62,7 @@ const revenueData = [
 export default function Dashboard() {
   const { firestore, user, isUserLoading } = useFirebase();
   const { t, language } = useLanguage();
+  const { toast } = useToast();
   const isRTL = language === 'fa';
   
   const [mounted, setMounted] = useState(false);
@@ -73,7 +78,7 @@ export default function Dashboard() {
 
   const role = userProfile?.role as UserRole | undefined;
 
-  // Authorization Guard: Check if specialized lookup doc exists before fetching staff data
+  // Authorization Guard
   const roleLookupRef = useMemoFirebase(() => {
     if (!firestore || !userId || !role || role === 'patient') return null;
     const roleCol = role === 'doctor' ? 'doctors' : `roles_${role.replace('-', '_')}`;
@@ -82,6 +87,17 @@ export default function Dashboard() {
 
   const { data: roleLookup, isLoading: isRoleLookupLoading } = useDoc(roleLookupRef);
   const isAuthorizedStaff = role && role !== 'patient' && !!roleLookup;
+
+  // --- Admin Specific: Pending Doctor Approvals ---
+  const pendingDoctorsQuery = useMemoFirebase(() => {
+    if (!firestore || role !== 'admin') return null;
+    return query(
+      collection(firestore, 'users'),
+      where('role', '==', 'doctor'),
+      where('status', '==', 'pending')
+    );
+  }, [firestore, role]);
+  const { data: pendingDoctors } = useCollection(pendingDoctorsQuery);
 
   // --- Staff Specific References ---
   const patientsRef = useMemoFirebase(() => {
@@ -112,82 +128,55 @@ export default function Dashboard() {
     return collection(firestore, 'admissions');
   }, [firestore, userId, isAuthorizedStaff, role]);
 
-  // --- Patient Specific References ---
-  // To avoid composite index requirements (equality + range/order), we fetch by ID 
-  // and sort on the client side using useMemo.
-  const patientAppointmentsQuery = useMemoFirebase(() => {
-    if (!firestore || !userId || role !== 'patient') return null;
-    return query(
-      collection(firestore, 'appointments'), 
-      where('patientId', '==', userId),
-      limit(50)
-    );
-  }, [firestore, userId, role]);
-
-  const patientEmrsQuery = useMemoFirebase(() => {
-    if (!firestore || !userId || role !== 'patient') return null;
-    return query(
-      collection(firestore, 'emrs'),
-      where('patientId', '==', userId),
-      limit(50)
-    );
-  }, [firestore, userId, role]);
-
-  const patientLabsQuery = useMemoFirebase(() => {
-    if (!firestore || !userId || role !== 'patient') return null;
-    return query(
-      collection(firestore, 'lab_test_requests'),
-      where('patientId', '==', userId),
-      limit(50)
-    );
-  }, [firestore, userId, role]);
-
-  const patientInvoicesQuery = useMemoFirebase(() => {
-    if (!firestore || !userId || role !== 'patient') return null;
-    return query(
-      collection(firestore, 'invoices'),
-      where('patientId', '==', userId),
-      limit(50)
-    );
-  }, [firestore, userId, role]);
-
   const { data: staffPatients } = useCollection(patientsRef);
   const { data: staffAppointments } = useCollection(staffAppointmentsRef);
   const { data: staffLabRequests } = useCollection(labRequestsRef);
   const { data: staffAdmissions } = useCollection(admissionsRef);
+
+  // --- Patient Specific References ---
+  const patientAppointmentsQuery = useMemoFirebase(() => {
+    if (!firestore || !userId || role !== 'patient') return null;
+    return query(collection(firestore, 'appointments'), where('patientId', '==', userId), limit(50));
+  }, [firestore, userId, role]);
+
+  const patientEmrsQuery = useMemoFirebase(() => {
+    if (!firestore || !userId || role !== 'patient') return null;
+    return query(collection(firestore, 'emrs'), where('patientId', '==', userId), limit(50));
+  }, [firestore, userId, role]);
+
+  const patientLabsQuery = useMemoFirebase(() => {
+    if (!firestore || !userId || role !== 'patient') return null;
+    return query(collection(firestore, 'lab_test_requests'), where('patientId', '==', userId), limit(50));
+  }, [firestore, userId, role]);
+
+  const patientInvoicesQuery = useMemoFirebase(() => {
+    if (!firestore || !userId || role !== 'patient') return null;
+    return query(collection(firestore, 'invoices'), where('patientId', '==', userId), limit(50));
+  }, [firestore, userId, role]);
 
   const { data: rawPatientAppointments } = useCollection(patientAppointmentsQuery);
   const { data: rawPatientEmrs } = useCollection(patientEmrsQuery);
   const { data: rawPatientLabs } = useCollection(patientLabsQuery);
   const { data: rawPatientInvoices } = useCollection(patientInvoicesQuery);
 
-  // Client-side sorting for patients to avoid Firestore index errors
   const patientAppointments = useMemo(() => {
     if (!rawPatientAppointments) return null;
-    return [...rawPatientAppointments]
-      .sort((a, b) => new Date(a.appointmentDateTime || 0).getTime() - new Date(b.appointmentDateTime || 0).getTime())
-      .slice(0, 5);
+    return [...rawPatientAppointments].sort((a, b) => new Date(a.appointmentDateTime || 0).getTime() - new Date(b.appointmentDateTime || 0).getTime()).slice(0, 5);
   }, [rawPatientAppointments]);
 
   const patientEmrs = useMemo(() => {
     if (!rawPatientEmrs) return null;
-    return [...rawPatientEmrs]
-      .sort((a, b) => new Date(b.visitDate || 0).getTime() - new Date(a.visitDate || 0).getTime())
-      .slice(0, 3);
+    return [...rawPatientEmrs].sort((a, b) => new Date(b.visitDate || 0).getTime() - new Date(a.visitDate || 0).getTime()).slice(0, 3);
   }, [rawPatientEmrs]);
 
   const patientLabs = useMemo(() => {
     if (!rawPatientLabs) return null;
-    return [...rawPatientLabs]
-      .sort((a, b) => new Date(b.requestedDate || 0).getTime() - new Date(a.requestedDate || 0).getTime())
-      .slice(0, 5);
+    return [...rawPatientLabs].sort((a, b) => new Date(b.requestedDate || 0).getTime() - new Date(a.requestedDate || 0).getTime()).slice(0, 5);
   }, [rawPatientLabs]);
 
   const patientInvoices = useMemo(() => {
     if (!rawPatientInvoices) return null;
-    return [...rawPatientInvoices]
-      .sort((a, b) => new Date(b.invoiceDate || 0).getTime() - new Date(a.invoiceDate || 0).getTime())
-      .slice(0, 3);
+    return [...rawPatientInvoices].sort((a, b) => new Date(b.invoiceDate || 0).getTime() - new Date(a.invoiceDate || 0).getTime()).slice(0, 3);
   }, [rawPatientInvoices]);
   
   const displayUser = useMemo(() => ({
@@ -207,6 +196,49 @@ export default function Dashboard() {
     };
   }, [staffLabRequests, staffAdmissions, mounted]);
 
+  const handleApproveDoctor = (doctor: any) => {
+    if (!firestore) return;
+    const userRef = doc(firestore, 'users', doctor.id);
+    const doctorRef = doc(firestore, 'doctors', doctor.id);
+
+    // 1. Update User Profile
+    updateDocumentNonBlocking(userRef, {
+      status: 'active',
+      isApproved: true,
+      updatedAt: serverTimestamp()
+    });
+
+    // 2. Create entry in doctors lookup collection to grant security rule permissions
+    setDocumentNonBlocking(doctorRef, {
+      id: doctor.id,
+      fullName: doctor.fullName,
+      specialization: doctor.specialization,
+      contactNumber: doctor.phoneNumber,
+      email: doctor.email,
+      isActive: true,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    }, { merge: true });
+
+    toast({
+      title: t.doctorApproved,
+      description: `${doctor.fullName} has been granted access.`,
+    });
+  };
+
+  const handleRejectDoctor = (doctorId: string) => {
+    if (!firestore) return;
+    const userRef = doc(firestore, 'users', doctorId);
+    updateDocumentNonBlocking(userRef, {
+      status: 'rejected',
+      updatedAt: serverTimestamp()
+    });
+    toast({
+      variant: "destructive",
+      title: t.doctorRejected,
+    });
+  };
+
   if (!mounted || isUserLoading || isLoadingProfile || (role && role !== 'patient' && isRoleLookupLoading)) {
     return (
       <div className="flex h-screen items-center justify-center">
@@ -215,24 +247,42 @@ export default function Dashboard() {
     );
   }
 
-  if (!role) {
-    return (
-      <DashboardShell user={displayUser}>
-        <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
-          <ShieldAlert className="h-12 w-12 text-destructive" />
-          <h1 className="text-xl font-bold">{isRTL ? "پروفایل در انتظار تأیید" : "Profile Pending Approval"}</h1>
-          <p className="text-muted-foreground text-center max-w-xs">
-            {isRTL 
-              ? "پروفایل کاربری شما هنوز نقشی دریافت نکرده است. لطفاً با مدیر سیستم تماس بگیرید." 
-              : "Your user profile has not been assigned a role yet. Please contact the administrator."}
-          </p>
-        </div>
-      </DashboardShell>
-    );
-  }
-
   const renderAdminDashboard = () => (
     <div className="grid gap-6">
+      {pendingDoctors && pendingDoctors.length > 0 && (
+        <Card className="border-primary/20 bg-primary/5">
+          <CardHeader className={isRTL ? "text-right" : ""}>
+            <CardTitle className="text-lg font-headline flex items-center gap-2">
+              <ShieldAlert className="h-5 w-5 text-primary" /> {t.doctorApprovalRequests}
+            </CardTitle>
+            <CardDescription>{t.pendingDoctorsDesc}</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {pendingDoctors.map((docItem) => (
+              <div key={docItem.id} className={cn("flex flex-col md:flex-row md:items-center justify-between p-4 bg-background rounded-xl border gap-4", isRTL ? "md:flex-row-reverse text-right" : "")}>
+                <div className={cn("flex items-center gap-4", isRTL ? "flex-row-reverse" : "")}>
+                  <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold">
+                    {docItem.fullName?.[0]}
+                  </div>
+                  <div>
+                    <p className="font-bold text-sm">{docItem.fullName}</p>
+                    <p className="text-xs text-muted-foreground">{docItem.qualification} • {docItem.specialization}</p>
+                  </div>
+                </div>
+                <div className={cn("flex items-center gap-2", isRTL ? "flex-row-reverse" : "")}>
+                  <Button size="sm" variant="outline" className="text-destructive border-destructive/20" onClick={() => handleRejectDoctor(docItem.id)}>
+                    <XCircle className="h-4 w-4 mr-2" /> {t.reject}
+                  </Button>
+                  <Button size="sm" className="bg-primary" onClick={() => handleApproveDoctor(docItem)}>
+                    <CheckCircle2 className="h-4 w-4 mr-2" /> {t.approve}
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
+
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <StatsCard title={t.totalPatients} value={staffPatients?.length || '0'} icon={Users} trend={{ value: 12, isUp: true }} />
         <StatsCard title={t.revenue} value="$45,200" icon={CreditCard} variant="primary" trend={{ value: 8, isUp: true }} />
@@ -242,7 +292,9 @@ export default function Dashboard() {
         <StatsCard title={t.pendingLabResults} value={metrics.pendingLabs} icon={FlaskConical} />
         <StatsCard title={t.todayAdmissions} value={metrics.todayAdmissions} icon={UserPlus} variant={metrics.todayAdmissions > 0 ? 'primary' : 'default'} />
         <StatsCard title={t.dischargedPatients} value={metrics.discharged} icon={LogOut} />
+        <StatsCard title={t.approvals} value={pendingDoctors?.length || 0} icon={ShieldAlert} />
       </div>
+      
       <div className="grid gap-6 lg:grid-cols-7">
         <Card className="lg:col-span-4 border-none shadow-sm">
           <CardHeader>
@@ -314,7 +366,6 @@ export default function Dashboard() {
 
   const renderPatientDashboard = () => (
     <div className="flex flex-col gap-6">
-      {/* Welcome Hero */}
       <div className={cn("p-8 rounded-3xl bg-primary text-primary-foreground shadow-xl relative overflow-hidden", isRTL ? "text-right" : "")}>
         <div className="relative z-10">
           <h2 className="text-3xl font-bold font-headline mb-2">{t.welcome}, {displayUser.name}</h2>
@@ -324,9 +375,7 @@ export default function Dashboard() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-12">
-        {/* Main Content Area */}
         <div className="lg:col-span-8 space-y-6">
-          {/* Upcoming Appointments */}
           <Card className="border-none shadow-sm overflow-hidden">
             <CardHeader className={cn("flex flex-row items-center justify-between bg-primary/5", isRTL ? "flex-row-reverse" : "")}>
               <div className={isRTL ? "text-right" : ""}>
@@ -335,7 +384,7 @@ export default function Dashboard() {
                 </CardTitle>
                 <CardDescription className="text-xs">{t.manageSchedules}</CardDescription>
               </div>
-              <Link href="/appointments" className="text-xs font-bold text-primary hover:underline">{t.viewAll}</Link>
+              <Link href="/my-appointments" className="text-xs font-bold text-primary hover:underline">{t.viewAll}</Link>
             </CardHeader>
             <CardContent className="p-0">
               {patientAppointments && patientAppointments.length > 0 ? (
@@ -355,10 +404,7 @@ export default function Dashboard() {
                           </div>
                         </div>
                       </div>
-                      <div className={cn("flex items-center gap-2", isRTL ? "flex-row-reverse" : "")}>
-                        <Badge variant="outline" className="text-[10px] font-bold h-6">{t[apt.status?.toLowerCase() as keyof typeof t] || apt.status}</Badge>
-                        <Button variant="ghost" size="sm" className="text-destructive h-8 text-[10px] font-bold">{t.cancelAppointment}</Button>
-                      </div>
+                      <Badge variant="outline" className="text-[10px] font-bold h-6">{t[apt.status?.toLowerCase() as keyof typeof t] || apt.status}</Badge>
                     </div>
                   ))}
                 </div>
@@ -371,7 +417,6 @@ export default function Dashboard() {
             </CardContent>
           </Card>
 
-          {/* Recent Medical Records (EMRs) */}
           <Card className="border-none shadow-sm overflow-hidden">
             <CardHeader className={cn("flex flex-row items-center justify-between bg-primary/5", isRTL ? "flex-row-reverse" : "")}>
               <div className={isRTL ? "text-right" : ""}>
@@ -415,9 +460,7 @@ export default function Dashboard() {
           </Card>
         </div>
 
-        {/* Sidebar Widgets area */}
         <div className="lg:col-span-4 space-y-6">
-          {/* Lab Results widget */}
           <Card className="border-none shadow-sm overflow-hidden">
             <CardHeader className={cn("bg-primary/5 pb-4", isRTL ? "text-right" : "")}>
               <CardTitle className="text-md font-headline flex items-center gap-2">
@@ -434,11 +477,6 @@ export default function Dashboard() {
                         <Badge variant={lab.status === 'Completed' ? 'default' : 'secondary'} className="text-[9px] h-5">
                           {t[lab.status?.toLowerCase() as keyof typeof t] || lab.status}
                         </Badge>
-                        {lab.status === 'Completed' && (
-                          <Button variant="ghost" size="sm" className="h-6 text-primary p-0 h-fit hover:bg-transparent">
-                            <span className="text-[10px] font-bold mr-1">{t.viewReport}</span>
-                          </Button>
-                        )}
                       </div>
                     </div>
                   ))}
@@ -451,7 +489,6 @@ export default function Dashboard() {
             </CardContent>
           </Card>
 
-          {/* Billing widget */}
           <Card className="border-none shadow-sm overflow-hidden">
             <CardHeader className={cn("bg-primary/5 pb-4", isRTL ? "text-right" : "")}>
               <CardTitle className="text-md font-headline flex items-center gap-2">
@@ -481,21 +518,6 @@ export default function Dashboard() {
                   {t.noInvoicesFound}
                 </div>
               )}
-            </CardContent>
-          </Card>
-
-          {/* Health Notice Widget */}
-          <Card className="border-none bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/30 overflow-hidden">
-            <CardContent className="p-5 space-y-3">
-              <div className={cn("flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-bold", isRTL ? "flex-row-reverse" : "")}>
-                <AlertCircle className="h-5 w-5" />
-                <span className="text-sm">{isRTL ? "نکته سلامتی" : "Health Tip"}</span>
-              </div>
-              <p className="text-xs text-emerald-800/80 dark:text-emerald-400/80 leading-relaxed">
-                {isRTL 
-                  ? "نوشیدن آب کافی و ورزش منظم روزانه می‌تواند تا ۳۰٪ خطر بیماری‌های قلبی را کاهش دهد."
-                  : "Staying hydrated and maintaining regular daily exercise can reduce heart disease risk by up to 30%."}
-              </p>
             </CardContent>
           </Card>
         </div>
@@ -536,4 +558,3 @@ export default function Dashboard() {
     </DashboardShell>
   );
 }
-

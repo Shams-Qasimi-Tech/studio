@@ -324,7 +324,7 @@ export default function Dashboard() {
                   <p className="text-xs font-bold">{apt.patientName}</p>
                   <p className="text-[10px] text-muted-foreground">{apt.type}</p>
                 </div>
-                <Badge variant="outline" className="text-[10px]">{apt.status}</Badge>
+                <Badge variant="outline" className="text-[10px]">{t[apt.status?.toLowerCase() as keyof typeof t] || apt.status}</Badge>
               </div>
             ))}
           </CardContent>

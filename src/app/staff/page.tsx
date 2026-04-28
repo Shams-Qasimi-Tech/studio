@@ -365,11 +365,11 @@ export default function StaffPage() {
                       </TableCell>
                       <TableCell className={isRTL ? "text-right" : ""}>
                         {staff.isActive !== false ? (
-                          <Badge className={cn("bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 flex items-center gap-1 h-6", isRTL ? "flex-row-reverse" : "")}>
+                          <Badge className={cn("bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 flex items-center gap-1 px-2 py-1 h-auto min-h-[1.5rem]", isRTL ? "flex-row-reverse" : "")}>
                             <CheckCircle2 className="h-3 w-3" /> {t.activeDuty}
                           </Badge>
                         ) : (
-                          <Badge variant="outline" className={cn("text-muted-foreground flex items-center gap-1 h-6", isRTL ? "flex-row-reverse" : "")}>
+                          <Badge variant="outline" className={cn("text-muted-foreground flex items-center gap-1 px-2 py-1 h-auto min-h-[1.5rem]", isRTL ? "flex-row-reverse" : "")}>
                             <XCircle className="h-3 w-3" /> {t.inactiveSuspended}
                           </Badge>
                         )}
@@ -418,7 +418,7 @@ export default function StaffPage() {
         <DialogContent className="sm:max-w-[450px]">
           <DialogHeader className={isRTL ? "text-right" : ""}>
             <DialogTitle className={cn("font-headline flex items-center gap-2 text-primary", isRTL ? "flex-row-reverse" : "")}>
-              <ShieldCheck className="h-5 w-5" /> {t.personnelProfile}
+              <ShieldCheck className="h-5 w-5 text-primary" /> {t.personnelProfile}
             </DialogTitle>
             <DialogDescription>
               {t.internalStaffRecord}

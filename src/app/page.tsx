@@ -18,7 +18,8 @@ import {
   Stethoscope,
   Briefcase,
   Award,
-  FileBadge
+  FileBadge,
+  CheckCircle2
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -46,12 +47,14 @@ import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { UserRole, DOCTOR_SPECIALIZATIONS } from '@/lib/constants';
 import { useLanguage } from '@/components/language-context';
 import { cn } from '@/lib/utils';
+import { useToast } from '@/hooks/use-toast';
 
 export default function AuthPage() {
   const { t, language } = useLanguage();
   const { user: authUser, isUserLoading } = useUser();
   const [loading, setLoading] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const { toast } = useToast();
   
   useEffect(() => setMounted(true), []);
 
@@ -80,6 +83,7 @@ export default function AuthPage() {
   const [showRegConfirmPassword, setShowRegConfirmPassword] = useState(false);
   
   const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState('login');
   
   const router = useRouter();
@@ -120,6 +124,7 @@ export default function AuthPage() {
 
     setLoading(true);
     setError(null);
+    setSuccess(null);
 
     try {
       const userCredential = await signInWithEmailAndPassword(auth, loginEmail, loginPassword);
@@ -147,7 +152,11 @@ export default function AuthPage() {
 
       router.push('/dashboard');
     } catch (err: any) {
-      setError(t.invalidCredentials);
+      if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found') {
+        setError(t.invalidCredentials);
+      } else {
+        setError(err.message || "Login failed.");
+      }
       setLoading(false);
     }
   };
@@ -203,6 +212,7 @@ export default function AuthPage() {
 
     setLoading(true);
     setError(null);
+    setSuccess(null);
 
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, regEmail, regPassword);
@@ -252,13 +262,43 @@ export default function AuthPage() {
         router.push('/dashboard');
       } else {
         // Doctor waiting for approval
-        setError(t.doctorPendingApproval);
+        setSuccess(language === 'fa' 
+          ? "درخواست شما ثبت شد و در انتظار تأیید مدیریت است." 
+          : "Your doctor account has been submitted and is pending admin approval.");
+        
         await signOut(auth);
-        setLoading(false);
-        setActiveTab('login');
+        
+        // Clear form
+        setRegEmail('');
+        setRegPassword('');
+        setRegConfirmPassword('');
+        setFullName('');
+        setPhoneNumber('+93');
+        setSpecialty('');
+        setLicenseNumber('');
+        setExperience('');
+        setQualification('');
+        setDobDay('');
+        setDobMonth('');
+        setDobYear('');
+
+        // Delay then switch tab
+        setTimeout(() => {
+          setActiveTab('login');
+          setLoading(false);
+          setSuccess(null);
+        }, 3000);
       }
     } catch (err: any) {
-      setError(err.message || "Registration failed.");
+      if (err.code === 'auth/email-already-in-use') {
+        setError(t.emailAlreadyInUse);
+      } else if (err.code === 'auth/invalid-email') {
+        setError(language === 'fa' ? "ایمیل نامعتبر است." : "Invalid email address.");
+      } else if (err.code === 'auth/weak-password') {
+        setError(t.weakPassword);
+      } else {
+        setError(err.message || "Registration failed.");
+      }
       setLoading(false);
     }
   };
@@ -300,7 +340,7 @@ export default function AuthPage() {
           <p className="text-muted-foreground">{language === 'fa' ? "پلتفرم مدیریت سلامت" : "Integrated Health Platform"}</p>
         </div>
 
-        <Tabs value={activeTab} onValueChange={(v) => { setActiveTab(v); setError(null); }} className="w-full">
+        <Tabs value={activeTab} onValueChange={(v) => { setActiveTab(v); setError(null); setSuccess(null); }} className="w-full">
           <TabsList className={cn("grid w-full grid-cols-2 h-12 mb-6", isRTL ? "flex-row-reverse" : "")}>
             <TabsTrigger value="login" className="text-sm font-semibold">
               <LogIn className={cn("h-4 w-4", isRTL ? "ml-2" : "mr-2")} />
@@ -389,6 +429,13 @@ export default function AuthPage() {
                   <Alert variant="destructive">
                     <AlertCircle className="h-4 w-4" />
                     <AlertDescription className="text-xs">{error}</AlertDescription>
+                  </Alert>
+                )}
+
+                {success && (
+                  <Alert className="bg-emerald-50 border-emerald-200 text-emerald-800">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                    <AlertDescription className="text-xs">{success}</AlertDescription>
                   </Alert>
                 )}
                 

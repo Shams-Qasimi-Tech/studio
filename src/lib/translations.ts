@@ -1,9 +1,8 @@
-
 export type Language = 'en' | 'fa';
 
 export const translations = {
   en: {
-    appName: 'SahetMand',
+    appName: 'SehatMand',
     dashboard: 'Dashboard',
     patients: 'Patients',
     doctors: 'Doctors',
@@ -44,7 +43,7 @@ export const translations = {
     searchByNameIdPhone: 'Search by name, ID, or phone...',
     allPatients: 'All Patients',
     registerNewPatient: 'Register New Patient',
-    createMedicalRecord: 'Create a new electronic medical record in the SahetMand system.',
+    createMedicalRecord: 'Create a new electronic medical record in the SehatMand system.',
     fullName: 'Full Name',
     phoneNumber: 'Phone Number',
     age: 'Age',
@@ -241,7 +240,7 @@ export const translations = {
     profileUpdatedTitle: 'Profile Updated',
     profileUpdatedDesc: 'Your changes have been saved to your clinical profile.',
     appearanceAndSystem: 'Appearance & System',
-    globalSettings: 'Global settings for your SahetMand experience.',
+    globalSettings: 'Global settings for your SehatMand experience.',
     interfaceTheme: 'Interface Theme',
     lightMode: 'Light Mode',
     darkMode: 'Dark Mode',

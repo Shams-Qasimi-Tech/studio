@@ -1,4 +1,3 @@
-
 "use client"
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
@@ -73,7 +72,7 @@ export default function SettingsPage() {
     role: '' as UserRole | '',
     phoneNumber: '',
     address: '',
-    hospitalName: 'SahetMand General Hospital',
+    hospitalName: 'SehatMand General Hospital',
     timezone: 'UTC-5 (Eastern Time)'
   });
 

@@ -6,7 +6,7 @@ import { LanguageProvider } from '@/components/language-context';
 import { ThemeProvider } from '@/components/theme-context';
 
 export const metadata: Metadata = {
-  title: 'SahetMand EHR - Hospital Management System',
+  title: 'SehatMand EHR - Hospital Management System',
   description: 'Modern and secure hospital management system built with Next.js and Firebase',
 };
 

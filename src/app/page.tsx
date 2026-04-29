@@ -1,4 +1,3 @@
-
 "use client"
 
 import React, { useState, useEffect } from 'react';
@@ -345,7 +344,7 @@ export default function AuthPage() {
           <div className="rounded-2xl bg-primary p-3 shadow-lg">
             <Activity className="h-10 w-10 text-primary-foreground" />
           </div>
-          <h1 className="text-4xl font-extrabold tracking-tight text-primary font-headline">SahetMand</h1>
+          <h1 className="text-4xl font-extrabold tracking-tight text-primary font-headline">SehatMand</h1>
           <p className="text-muted-foreground">{language === 'fa' ? "پلتفرم مدیریت سلامت" : "Integrated Health Platform"}</p>
         </div>
 
